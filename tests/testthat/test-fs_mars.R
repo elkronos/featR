@@ -590,3 +590,56 @@ test_that("a caret::varImp() failure warns and falls back to the model's terms",
   expect_null(res$scores)
   expect_true(all(c("x1", "x2") %in% res$selected))
 })
+
+mars_quick <- function(d, ...) {
+  fs_mars(d, "y", degree = 1, nprune = 5, number = 3, repeats = 1, seed = 1, ...)
+}
+
+test_that("a dummy column is credited to its own factor, not a name prefix", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("earth")
+  # Factor x, level 10 encodes as "x10", which starts with "x1"
+  d <- withr::with_seed(1, data.frame(
+    x1 = rnorm(150), x = factor(sample(c("a", "10"), 150, TRUE), c("a", "10")),
+    e = rnorm(150, sd = 0.3)
+  ))
+  d$y <- 3 * (d$x == "10") + d$e
+  d$e <- NULL
+  res <- mars_quick(d)
+  expect_identical(selected(res), "x")
+  expect_identical(res$scores[["x1"]], 0)
+})
+
+test_that("a dummy column colliding with another predictor is a clear error", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("earth")
+  d <- withr::with_seed(1, data.frame(g = factor(sample(0:1, 60, TRUE)),
+                                      g1 = rnorm(60), y = rnorm(60)))
+  expect_error(mars_quick(d), "collide with existing columns: g1")
+})
+
+test_that("levels seen only in held-out rows drop those rows with a warning", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("earth")
+  d <- withr::with_seed(1, data.frame(a = rnorm(100),
+                                      ch = sample(c("p", "q"), 100, TRUE)))
+  d$y <- d$a + withr::with_seed(2, rnorm(100, sd = 0.2))
+  held_out <- setdiff(1:100, featR:::fs_split_index(d$y, 0.8, seed = 1))
+  d$ch[held_out[1]] <- "rare"
+
+  expect_warning(res <- mars_quick(d), "Dropped 1 test row")
+  expect_length(res$details$predictions, length(held_out) - 1L)
+  expect_identical(nrow(res$details$test_data), length(held_out) - 1L)
+
+  d$ch <- factor(d$ch)
+  expect_warning(res_f <- mars_quick(d), "Dropped 1 test row")
+  expect_equal(res_f$details$metrics, res$details$metrics)
+})
+
+test_that("a one-level factor predictor is a clear error", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("earth")
+  d <- withr::with_seed(1, data.frame(a = rnorm(60), y = rnorm(60)))
+  d$g <- factor("only")
+  expect_error(mars_quick(d, remove_nzv = FALSE), "fewer than two observed levels")
+})

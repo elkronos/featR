@@ -1,3 +1,53 @@
+# featR (development version)
+
+A third adversarial review. It started from every bug class fixed so far and
+looked for the same mistake elsewhere. Each finding was reproduced before it was
+fixed, and each fix has a regression test.
+
+## Behavior changes
+
+* `fs_svm(feature_select = TRUE)`: the SVM-RFE size search now tries every power
+  of two. The ladder was cut to six sizes by dropping the small ones, so with 300
+  predictors it went straight from 1 to 32. On simulated data with 4 real
+  features among 300 it never chose 4; it now chose 4 in all 8 seeds tried, with
+  higher held-out accuracy each time.
+* `fs_mars()` drops held-out rows whose factor level never occurs in the training
+  rows, with a warning, as `fs_svm()` does. A character predictor used to fail
+  with "factor has new levels" after tuning, and a factor was silently predicted
+  as its base level.
+* `fs_mars()` stops when a dummy column would share a name with another predictor
+  (factor `g` with level `1` next to `g1`), or when a factor has one level.
+  Both failed inside earth or caret.
+* `fs_unsupervised()` scores a column that is constant up to round-off as 0, so
+  the default `threshold = 0` drops it. This applies to `"variance"`, `"mad"`,
+  `"iqr"` and `"range"`.
+* `fs_bayes()` warns when it drops rows whose `date_col` is not a valid date.
+
+## Bug fixes
+
+* `fs_mars()` credited a dummy column to the wrong predictor when another
+  predictor's name was a prefix of it. Factor `x` with level `10` gives `x10`,
+  and `x1` was reported as selected instead of `x`.
+* `fs_infogain()` (date-time targets) and `fs_bayes()` (`date_col`) took the
+  calendar date in UTC instead of the column's own time zone, so evening times in
+  the Americas moved to the next day or ISO week.
+* `fs_infogain()` treated every distinct `difftime` value as its own level, which
+  gave a random duration the maximum possible gain. Durations are now binned.
+* Integer columns spanning more than the integer range no longer overflow in
+  `fs_unsupervised(method = "range")`, `fs_infogain()` and
+  `fs_recursivefeature()`.
+* `fs_randomforest()` imputes missing date-times and durations. They used to stop
+  the fit.
+* `fs_randomforest()` downsampling could return one row too few per class from
+  floating-point round-off.
+
+## Performance
+
+* `fs_correlation()` pruning sorts the flagged pairs once instead of rescanning
+  the matrix after every drop. Results are unchanged.
+* `fs_lasso()` and `fs_elastic()` skip the model formula when every predictor is
+  numeric. Its cost grew with the square of the number of columns.
+
 # featR 0.2.0
 
 A correctness release. Two adversarial reviews of every function and every

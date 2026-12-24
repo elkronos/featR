@@ -200,9 +200,8 @@ error that suggests \code{select_method = "rf_rfe"}.
 
 With \code{n_features} supplied, SVM-RFE keeps exactly that many features from
 the top of the ranking. Otherwise it scores a short ladder of candidate
-sizes: the powers of two up to the number of features, plus the full
-size, trimmed to at most six entries but always including 1 and the full
-size. Each size is scored by \code{nfolds}-fold cross-validation with the same
+sizes: 1, 2, 4, and so on through every power of two up to the number of
+features, plus the full size. Each size is scored by \code{nfolds}-fold cross-validation with the same
 linear SVM, on folds shared by every size. Inside each fold, the
 standardization and the whole elimination are re-run on that fold's
 training rows, and the top features of that fold's ranking are scored on
@@ -214,8 +213,8 @@ on the whole training split. If no size could be scored, all features are
 kept with a warning.
 
 Each entry of \code{details$selection$size_scores} is an honest estimate for
-its own size. The entry for the chosen size, though, is the best of up to
-six noisy estimates and so is optimistic; on pure noise it typically sits
+its own size. The entry for the chosen size, though, is the best of
+several noisy estimates and so is optimistic; on pure noise it typically sits
 a few points above chance.
 }
 

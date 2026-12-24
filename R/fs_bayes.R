@@ -153,7 +153,7 @@ bayes_task_from_family <- function(brm_family) {
 bayes_add_week_feature <- function(data, date_col, predictors) {
   if (!inherits(data[[date_col]], "Date")) {
     as_date <- tryCatch(
-      as.Date(data[[date_col]]),
+      as_local_date(data[[date_col]]),
       error = function(e) {
         stop(sprintf("Date column '%s' could not be converted to Date: %s",
                      date_col, conditionMessage(e)), call. = FALSE)
@@ -793,8 +793,10 @@ bayes_pick_model <- function(results, idx, comparison = NULL,
 #'   predictors, so no target, predictor, or date column may itself be named
 #'   `iso_week_id`. `iso_week_id` enters the models as a continuous
 #'   covariate, a rough encoding of seasonality; a categorical or cyclic
-#'   encoding may come in a future version. The date column itself is never
-#'   used as a predictor. Default `NULL` (no date feature).
+#'   encoding may come in a future version. A date-time is assigned to the
+#'   week of its calendar date in its own time zone, and rows whose value
+#'   cannot be read as a date are dropped with a warning. The date column
+#'   itself is never used as a predictor. Default `NULL` (no date feature).
 #' @param brm_family A model family accepted by `brms::brm()`, for example
 #'   `stats::gaussian()` (the default) or `brms::bernoulli()`.
 #' @param prior A brms prior specification. Default `NULL` (the brms default
@@ -999,6 +1001,12 @@ fs_bayes <- function(data,
     # `data[!is.na(data[["iso_week_id"]])]` resolved `data` to a predictor
     # column of that name and failed with "subscript out of bounds".
     keep_rows <- !is.na(data[["iso_week_id"]])
+    if (!all(keep_rows)) {
+      warning(sprintf(
+        "Dropped %d row(s) whose '%s' value could not be read as a date.",
+        sum(!keep_rows), date_col
+      ), call. = FALSE)
+    }
     data <- data[keep_rows]
     if (nrow(data) == 0L) {
       stop("No rows remain after constructing iso_week_id and removing NAs.")

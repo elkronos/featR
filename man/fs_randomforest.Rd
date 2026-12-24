@@ -18,8 +18,8 @@ fs_randomforest(
 \item{data}{A data.frame or data.table with at least one row and one
 column, holding the target and the candidate predictors (every other
 column). Column names must be unique and non-empty, and predictors may
-not contain infinite values. \code{Date} columns are converted to numeric
-before modeling.}
+not contain infinite values. \code{Date}, \code{POSIXct} and \code{difftime} columns
+are converted to numeric before modeling.}
 
 \item{target}{Name of the target column of \code{data}, as a single string (a
 column index is not accepted). For classification the target is coerced
@@ -110,7 +110,7 @@ cut the list.
 \details{
 A random forest averages many decision trees, each grown on a bootstrap
 sample of the training rows with a random subset of predictors tried at
-each split. Forests take any mix of numeric, factor, character, and \code{Date}
+each split. Forests take any mix of numeric, factor, character, and date
 predictors and need no scaling, so \code{fs_randomforest()} is a reasonable
 default when the feature types are messy. Permutation importance is the
 drop in out-of-bag accuracy (or rise in out-of-bag MSE) when one
@@ -128,7 +128,7 @@ are optimistic.
 
 \enumerate{
 \item \code{control$preprocess} runs on the full table.
-\item \code{Date} columns become numeric, and the target is coerced and
+\item \code{Date}, \code{POSIXct} and \code{difftime} columns become numeric, and the target is coerced and
 cleaned (see \code{target}).
 \item If \code{control$sample_size} is set, the table is downsampled.
 \item The rows are split into training and test sets, stratified on the

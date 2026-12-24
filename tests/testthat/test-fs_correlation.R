@@ -406,3 +406,35 @@ test_that("fs_correlation validates seed even when no sampling happens", {
   expect_error(fs_correlation(d, 0.9, seed = "a"), "single finite number")
   expect_no_error(suppressMessages(fs_correlation(d, 0.9, seed = 1)))
 })
+
+test_that("pruning matches a direct implementation of the documented rule", {
+  # Reference: recompute the strongest surviving pair from scratch each time
+  reference <- function(m, threshold) {
+    m <- abs(m)
+    diag(m) <- 0
+    keep <- rownames(m)
+    dropped <- character(0)
+    while (length(keep) > 1L) {
+      sub <- m[keep, keep]
+      if (!any(sub > threshold)) break
+      ut <- sub
+      ut[lower.tri(ut, diag = TRUE)] <- -Inf
+      hit <- which(ut == max(ut), arr.ind = TRUE)[1L, ]
+      avg <- rowSums(sub) / (length(keep) - 1L)
+      loser <- keep[if (avg[[hit[1L]]] > avg[[hit[2L]]]) hit[1L] else hit[2L]]
+      dropped <- c(dropped, loser)
+      keep <- setdiff(keep, loser)
+    }
+    dropped
+  }
+  for (s in 1:20) {
+    x <- withr::with_seed(s, {
+      base <- matrix(rnorm(30 * 5), 30)
+      base[, sample(5, 25, TRUE)] + matrix(rnorm(30 * 25, sd = 0.5), 30)
+    })
+    colnames(x) <- paste0("v", 1:25)
+    r <- stats::cor(x)
+    if (s %% 2 == 0) r <- round(r, 1)  # many exact ties
+    expect_identical(featR:::corr_prune_redundant(r, 0.6), reference(r, 0.6))
+  }
+})

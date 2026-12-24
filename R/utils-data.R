@@ -87,3 +87,36 @@ assert_nonempty_names <- function(nms, fn) {
   }
   invisible(nms)
 }
+
+#' Calendar date of a date-time, in the date-time's own time zone
+#'
+#' `as.Date(<POSIXct>)` converts in UTC by default, so 8pm in New York becomes
+#' the next day. Going through `as.POSIXlt()` keeps the date the value prints
+#' as. Anything that is not a date-time goes to `as.Date()` unchanged.
+#'
+#' @param x Date, POSIXct, POSIXlt, or anything `as.Date()` accepts.
+#' @return A Date vector.
+#' @noRd
+as_local_date <- function(x) {
+  if (inherits(x, "POSIXt")) as.Date(as.POSIXlt(x)) else as.Date(x)
+}
+
+#' Is every column a plain (unclassed, one-dimensional) numeric vector?
+#'
+#' For such a frame `model.matrix(~ .)` without its intercept is the frame
+#' itself, but takes time quadratic in the number of columns. Callers use
+#' `numeric_design()` instead.
+#' @noRd
+all_plain_numeric <- function(x) {
+  all(vapply(x, function(col) {
+    is.numeric(col) && !is.object(col) && is.null(dim(col))
+  }, logical(1L)))
+}
+
+#' Design matrix of a frame for which `all_plain_numeric()` is TRUE
+#' @noRd
+numeric_design <- function(x) {
+  m <- as.matrix(x, rownames.force = TRUE)
+  storage.mode(m) <- "double"
+  m
+}

@@ -118,7 +118,9 @@ exists in \code{data}, the call stops.
 \item The target is always treated as categorical, so \code{task} is always
 \code{"classification"}. A numeric target is binned by the same rule, once,
 on all rows where it is observed, so every predictor is scored against
-the same bins. A date target is treated as one class per day.
+the same bins. A date or date-time target is treated as one class
+per calendar day, in the date-time's own time zone.
+\item Durations (\code{difftime}) are binned like any numeric column.
 }
 }
 

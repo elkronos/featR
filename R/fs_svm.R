@@ -368,24 +368,23 @@ svm_rfe_weights <- function(fit, features) {
 
 #' Candidate subset sizes for the SVM-RFE size search
 #'
-#' The ladder is the powers of two up to the number of features plus the full
-#' size, trimmed to at most `max_sizes` entries (always keeping 1 and the
-#' full size) so that the cross-validated search stays cheap.
+#' Every power of two below the number of features, plus the full size. The
+#' ladder must not be thinned: it used to be cut to six entries by dropping
+#' the small sizes after 1, so with 300 features nothing between 1 and 32 was
+#' ever considered. Extra sizes are cheap, because each fold runs the
+#' elimination once whatever the number of sizes, and the ladder only grows
+#' with `log2(p)`.
 #'
 #' @param p Number of ranked features.
-#' @param max_sizes Maximum number of candidate sizes.
 #' @return Increasing integer vector of candidate sizes.
 #' @noRd
-svm_rfe_size_ladder <- function(p, max_sizes = 6L) {
+svm_rfe_size_ladder <- function(p) {
   p <- as.integer(p)
   if (is.na(p) || p <= 1L) {
     return(1L)
   }
   sizes <- as.integer(2^(0:floor(log2(p))))
   sizes <- sort(unique(c(sizes[sizes <= p], p)))
-  if (length(sizes) > max_sizes) {
-    sizes <- sort(unique(c(1L, utils::tail(sizes, max_sizes - 1L))))
-  }
   as.integer(sizes)
 }
 
@@ -967,9 +966,8 @@ svm_performance <- function(predictions, actuals, task) {
 #'
 #' With `n_features` supplied, SVM-RFE keeps exactly that many features from
 #' the top of the ranking. Otherwise it scores a short ladder of candidate
-#' sizes: the powers of two up to the number of features, plus the full
-#' size, trimmed to at most six entries but always including 1 and the full
-#' size. Each size is scored by `nfolds`-fold cross-validation with the same
+#' sizes: 1, 2, 4, and so on through every power of two up to the number of
+#' features, plus the full size. Each size is scored by `nfolds`-fold cross-validation with the same
 #' linear SVM, on folds shared by every size. Inside each fold, the
 #' standardization and the whole elimination are re-run on that fold's
 #' training rows, and the top features of that fold's ranking are scored on
@@ -981,8 +979,8 @@ svm_performance <- function(predictions, actuals, task) {
 #' kept with a warning.
 #'
 #' Each entry of `details$selection$size_scores` is an honest estimate for
-#' its own size. The entry for the chosen size, though, is the best of up to
-#' six noisy estimates and so is optimistic; on pure noise it typically sits
+#' its own size. The entry for the chosen size, though, is the best of
+#' several noisy estimates and so is optimistic; on pure noise it typically sits
 #' a few points above chance.
 #'
 #' ## Random-forest screening

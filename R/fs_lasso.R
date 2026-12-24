@@ -240,10 +240,15 @@ lasso_prepare <- function(x, impute, target = NULL) {
   }
   lasso_check_categorical_levels(x, "fs_lasso")
 
-  mm <- stats::model.matrix(
-    ~ . - 1,
-    data = stats::model.frame(~ . - 1, x, na.action = stats::na.pass)
-  )
+  mm <- if (all_plain_numeric(x)) {
+    # Same matrix as below; terms() is quadratic in the number of columns.
+    numeric_design(x)
+  } else {
+    stats::model.matrix(
+      ~ . - 1,
+      data = stats::model.frame(~ . - 1, x, na.action = stats::na.pass)
+    )
+  }
 
   if (is.null(colnames(mm))) {
     colnames(mm) <- paste0("V", seq_len(ncol(mm)))

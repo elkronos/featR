@@ -774,3 +774,12 @@ test_that("bayes_loo_comparison warns when loo_compare() fails (helper-level)", 
   )
   expect_null(out)
 })
+
+test_that("the ISO week of a date-time uses its own time zone", {
+  # Sunday evening in New York is already Monday (the next ISO week) in UTC
+  x <- as.POSIXct("2024-01-07 20:00", tz = "America/New_York")
+  out <- featR:::bayes_add_week_feature(
+    data.table::data.table(when = x, y = 1), "when", "y"
+  )
+  expect_identical(out$data$iso_week_id, 202401L)
+})

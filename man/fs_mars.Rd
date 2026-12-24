@@ -140,6 +140,9 @@ of the rows for training and holds the rest out.
 \item Near-zero-variance predictors (see \code{remove_nzv}) and highly correlated
 numeric predictors (see \code{corr_cut}) are identified on the training rows
 only and dropped from both halves.
+\item Categorical predictors keep the levels observed in the training rows.
+Held-out rows with a level never seen in training are dropped with a
+warning.
 \item \code{caret::train()} tunes earth under repeated cross-validation with
 \code{preProcess = c("center", "scale")} applied inside each resample.
 \item The final model is evaluated on the held-out rows.
@@ -168,12 +171,10 @@ a predictor the final model still uses; such a predictor is selected and
 keeps its signed importance.
 
 caret expands factors into dummy columns before fitting, so each
-importance row is attributed back to its source predictor by name (the
-longest candidate name it starts with), and a predictor keeps the largest
-importance of its dummy columns. This attribution is ambiguous when one
-predictor's name is a prefix of another predictor's dummy column name.
-The backticks caret adds around non-syntactic names are stripped first, so
-such columns are attributed like any other.
+importance row is attributed back to the predictor its column was built
+from, and a predictor keeps the largest importance of its dummy columns.
+If a dummy column would have the same name as another column (factor \code{g}
+with level \code{1} next to a column \code{g1}), the call stops with an error.
 }
 
 \section{Classification}{

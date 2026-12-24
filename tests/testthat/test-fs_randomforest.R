@@ -914,3 +914,31 @@ test_that("large-offset predictors are not rejected as all-constant", {
                          control = list(ntree = 50))
   expect_s3_class(res, "fs_result")
 })
+
+test_that("missing date-times and durations are imputed like dates", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  n <- 80
+  d <- withr::with_seed(1, data.frame(x = rnorm(n)))
+  d$when <- as.POSIXct("2024-01-01", tz = "UTC") + seq_len(n) * 3600
+  d$dur <- as.difftime(as.numeric(seq_len(n)), units = "mins")
+  d$y <- d$x + seq_len(n) / 20
+  d$when[3:5] <- NA
+  d$dur[7] <- NA
+  res <- fs_randomforest(d, "y", task = "regression",
+                         control = list(ntree = 30), seed = 1)
+  expect_setequal(names(res$scores), c("x", "when", "dur"))
+})
+
+test_that("stratified downsampling is not one row short from round-off", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  # 58 / 200 * 100 is 28.999999999999996 in floating point
+  d <- withr::with_seed(1, data.frame(x = rnorm(200),
+                                      y = rep(c("a", "b"), c(58, 142))))
+  res <- fs_randomforest(d, "y", task = "classification",
+                         control = list(sample_size = 100, ntree = 5), seed = 1)
+  expect_identical(
+    length(res$details$train_index) + length(res$details$predictions), 100L
+  )
+})

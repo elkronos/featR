@@ -122,6 +122,10 @@ explicitly silences it.
 \item \code{"n_unique"}: number of distinct non-\code{NA} values.
 }
 
+Under \code{"variance"}, \code{"mad"}, \code{"iqr"}, and \code{"range"}, a column that is
+constant up to floating-point round-off (its spread is below about \code{1e-14}
+of its magnitude, as for a mix of \code{0.3} and \code{0.1 + 0.2}) scores exactly 0.
+
 A feature whose score is \code{NA} is never selected, whether \code{action} is
 \code{"keep"} or \code{"remove"}, and a warning reports how many features were
 excluded this way.

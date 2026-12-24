@@ -686,3 +686,19 @@ test_that("classification checks for e1071 before any training (C61)", {
                           metric = "ROC"),
                "training was reached")
 })
+
+test_that("the all-numeric shortcut gives the same fit as the formula path", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("glmnet")
+  d <- withr::with_seed(1, as.data.frame(matrix(rnorm(80 * 4), 80)))
+  names(d)[2] <- "odd name"
+  d$y <- d$V1 + withr::with_seed(2, rnorm(80))
+  d$V3[5] <- NA
+  fit <- function() fs_elastic(d, "y", alpha_seq = c(0.5, 1), seed = 1)
+  fast <- fit()
+  testthat::local_mocked_bindings(all_plain_numeric = function(x) FALSE)
+  slow <- fit()
+  expect_equal(fast$scores, slow$scores)
+  expect_identical(fast$selected, slow$selected)
+  expect_equal(fast$details$metric_value, slow$details$metric_value)
+})

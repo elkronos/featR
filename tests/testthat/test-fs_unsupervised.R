@@ -495,3 +495,20 @@ test_that("matrix input with an empty column name is an error, not renamed V<j>"
   # A matrix with no colnames at all still gets generated names.
   expect_identical(names(fs_unsupervised(unname(m))$scores), c("V1", "V2"))
 })
+
+test_that("columns constant up to round-off score 0 for every spread method", {
+  d <- data.frame(residue = rep(c(0.3, 0.1 + 0.2), 10),
+                  tiny = (1:20) * 1e-9, x = 1:20)
+  expect_gt(stats::var(d$residue), 0)
+  for (m in c("variance", "mad", "iqr", "range")) {
+    res <- fs_unsupervised(d, method = m)
+    expect_identical(res$scores[["residue"]], 0)
+    expect_identical(selected(res), c("tiny", "x"))
+  }
+})
+
+test_that("range does not overflow on wide integer columns", {
+  d <- data.frame(a = c(-2000000000L, 2000000000L), b = 1:2)
+  expect_no_warning(res <- fs_unsupervised(d, method = "range"))
+  expect_identical(res$scores, c(a = 4e9, b = 1))
+})

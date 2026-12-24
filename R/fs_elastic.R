@@ -743,8 +743,13 @@ fs_elastic <- function(data,
   local_seed(seed)
 
   elastic_message("Extracting response and predictor variables...", verbose)
-  form <- elastic_formula(target, predictor_names)
-  vars <- elastic_extract_variables(data, form)
+  vars <- if (all_plain_numeric(data[predictor_names])) {
+    # Nothing to encode, so skip the formula: terms() is quadratic in the
+    # number of columns (over 20 s for 6000 predictors).
+    list(y = data[[target]], x = numeric_design(data[predictor_names]))
+  } else {
+    elastic_extract_variables(data, elastic_formula(target, predictor_names))
+  }
   y <- vars$y
   x <- vars$x
   if (ncol(x) < 2L) {

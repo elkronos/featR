@@ -148,7 +148,7 @@ rf_pool_importance_sd <- function(forests) {
 #' @details
 #' A random forest averages many decision trees, each grown on a bootstrap
 #' sample of the training rows with a random subset of predictors tried at
-#' each split. Forests take any mix of numeric, factor, character, and `Date`
+#' each split. Forests take any mix of numeric, factor, character, and date
 #' predictors and need no scaling, so `fs_randomforest()` is a reasonable
 #' default when the feature types are messy. Permutation importance is the
 #' drop in out-of-bag accuracy (or rise in out-of-bag MSE) when one
@@ -167,7 +167,7 @@ rf_pool_importance_sd <- function(forests) {
 #'
 #' \enumerate{
 #'   \item `control$preprocess` runs on the full table.
-#'   \item `Date` columns become numeric, and the target is coerced and
+#'   \item `Date`, `POSIXct` and `difftime` columns become numeric, and the target is coerced and
 #'     cleaned (see `target`).
 #'   \item If `control$sample_size` is set, the table is downsampled.
 #'   \item The rows are split into training and test sets, stratified on the
@@ -325,8 +325,8 @@ rf_pool_importance_sd <- function(forests) {
 #' @param data A data.frame or data.table with at least one row and one
 #'   column, holding the target and the candidate predictors (every other
 #'   column). Column names must be unique and non-empty, and predictors may
-#'   not contain infinite values. `Date` columns are converted to numeric
-#'   before modeling.
+#'   not contain infinite values. `Date`, `POSIXct` and `difftime` columns
+#'   are converted to numeric before modeling.
 #' @param target Name of the target column of `data`, as a single string (a
 #'   column index is not accepted). For classification the target is coerced
 #'   with `as.factor()`, an ordered factor is treated as unordered, and at
@@ -554,8 +554,11 @@ fs_randomforest <- function(data,
     }
   }
 
-  # ---- Date -> numeric --------------------------------------------------------
-  date_cols <- vapply(dt, inherits, logical(1L), what = "Date")
+  # ---- Date, date-time, duration -> numeric ----------------------------------
+  # is.numeric() is FALSE for all three, so an unconverted one was skipped by
+  # the imputation below and any NA in it stopped randomForest().
+  date_cols <- vapply(dt, inherits, logical(1L),
+                      what = c("Date", "POSIXct", "difftime"))
   if (any(date_cols)) {
     idx <- which(date_cols)
     dt[, (idx) := lapply(.SD, as.numeric), .SDcols = idx]
@@ -630,7 +633,7 @@ fs_randomforest <- function(data,
                                levels = unique(as.character(y_ds))))
       keep_ds <- unlist(lapply(grp_rows, function(rows) {
         n_g <- length(rows)
-        size_g <- max(1L, min(n_g, floor((n_g / total_n) * desired_total)))
+        size_g <- max(1L, min(n_g, floor(n_g * desired_total / total_n)))
         rows[sample.int(n_g, size = size_g)]
       }), use.names = FALSE)
       dt <- dt[keep_ds]

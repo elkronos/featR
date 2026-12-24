@@ -158,24 +158,6 @@ fs_result_correlation_pruned <- function(x) {
   is.character(red) && !setequal(as.character(x$selected), red)
 }
 
-#' Should the summary table list selected features ahead of the rest?
-#'
-#' For most methods the selection is a cut on the score, so ranking by score
-#' already puts the kept features first. Two are not:
-#' `fs_mars()` selects every predictor used by the final earth model, which
-#' can carry a zero or negative GCV importance while pruned predictors score
-#' 0; and `fs_correlation(prune = TRUE)` keeps one member of each redundant
-#' pair, whose score equals that of the dropped partner. Ranking by score
-#' alone would then list a selected feature below unselected ones, or
-#' truncate it out of the table.
-#'
-#' @param x An `fs_result` object.
-#' @return `TRUE` when selected features should be ranked first.
-#' @noRd
-fs_result_selected_first <- function(x) {
-  identical(x$method, "mars") || fs_result_correlation_pruned(x)
-}
-
 #' Which scored features were selected, aligned with the score vector?
 #'
 #' Matches by position when the result carries a logical keep-mask aligned
@@ -206,7 +188,7 @@ fs_result_selected_mask <- function(x, sv) {
 #' does worse than its permuted copy, and ranking those by `abs()` would list
 #' a worse-than-noise feature above a useful one. (`fs_mars()` can select a
 #' predictor with a negative GCV importance; `summary()` handles that by
-#' listing selected predictors first, see `fs_result_selected_first()`.)
+#' listing selected features first.)
 #'
 #' @param x An `fs_result` object.
 #' @return `TRUE` when scores should be ranked by magnitude.
@@ -362,14 +344,19 @@ print.fs_result <- function(x, n = 10L, ...) {
 #'     `"remove"`), so the kept features come first.
 #' }
 #'
-#' Two methods select by something other than a cut on the score. For them
-#' the selected features are listed first, each group ordered by score, so
+#' Selected features are always listed first, each group ordered by score, so
 #' a kept feature is never ranked below, or truncated out behind, a dropped
-#' one:
+#' one. This matters for the methods that select by something other than a cut
+#' on the score:
 #' \itemize{
 #'   \item [fs_mars()] selects every predictor the final earth model uses.
 #'     A used predictor can have a zero or negative GCV importance while
 #'     pruned predictors score 0.
+#'   \item [fs_recursivefeature()] and [fs_svm()] with feature selection keep
+#'     the features that survive elimination, but score every candidate by its
+#'     importance in the full-size model.
+#'   \item [fs_boruta()] can drop an important feature because it is
+#'     correlated with a stronger one.
 #'   \item [fs_correlation()] with `prune = TRUE` scores each variable by its
 #'     largest absolute correlation with any other (larger means more
 #'     redundant) and keeps one member of each redundant pair. Rows are in
@@ -413,11 +400,11 @@ summary.fs_result <- function(object, n = 20L, ...) {
     } else {
       -sv
     }
-    ord <- if (fs_result_selected_first(object)) {
-      order(!sel, key, na.last = TRUE)
-    } else {
-      order(key, na.last = TRUE)
-    }
+    # Selected features first. That changes nothing for a pure cut on the
+    # score, and keeps the others (MARS, RFE, SVM-RFE, Boruta, correlation
+    # pruning) from listing a kept feature below, or truncating it out behind,
+    # dropped ones.
+    ord <- order(!sel, key, na.last = TRUE)
     sv <- sv[ord]
     sel <- sel[ord]
     shown <- utils::head(sv, n)

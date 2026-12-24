@@ -390,9 +390,10 @@ test_that("fs_bayes end-to-end smoke run returns the documented fs_result", {
   expect_named(
     res$details,
     c("data", "mae", "rmse", "formula", "best_elpd", "loo_comparison",
-      "n_failed_fits", "n_features")
+      "n_failed_fits", "n_loo_failed", "n_compared", "n_features")
   )
   expect_identical(res$details$n_features, 2L)
+  expect_identical(res$details$n_compared, 3L)
   expect_identical(res$details$n_failed_fits, 0L)
   expect_true(data.table::is.data.table(res$details$data))
   expect_true(all(c("fitted_values", "residuals", "abs_residuals",
@@ -773,4 +774,54 @@ test_that("bayes_loo_comparison warns when loo_compare() fails (helper-level)", 
     "loo_compare\\(\\) failed \\(compare boom\\)"
   )
   expect_null(out)
+})
+
+test_that("the ISO week of a date-time uses its own time zone", {
+  # Sunday evening in New York is already Monday (the next ISO week) in UTC
+  x <- as.POSIXct("2024-01-07 20:00", tz = "America/New_York")
+  out <- featR:::bayes_add_week_feature(
+    data.table::data.table(when = x, y = 1), "when", "y"
+  )
+  expect_identical(out$data$iso_week_id, 202401L)
+})
+
+test_that("text dates must be year first, and numbers are not dates", {
+  week <- function(x) {
+    featR:::bayes_add_week_feature(
+      data.table::data.table(when = x, y = seq_along(x)), "when", "y"
+    )$data$iso_week_id
+  }
+  expect_identical(week(c("2024-01-02", "2024/03/15")), c(202401L, 202411L))
+  # as.Date() reads this as 20 February of year 1
+  expect_error(week(c("01/02/2024", "03/15/2024")), "year first")
+  expect_error(week(20240102), "could not be converted to Date: it is numeric")
+})
+
+test_that("column names brms cannot use are refused before any fit", {
+  d <- data.frame(y = 1:3, a = 1:3, b_ = 1:3)
+  names(d)[2] <- "a b"
+  expect_error(featR:::bayes_validate_data(d, "y", c("a b", "b_")),
+               "brms cannot use these column names: 'a b', 'b_'")
+})
+
+test_that("text dates may have surrounding spaces, and reserved names stop", {
+  out <- featR:::bayes_add_week_feature(
+    data.table::data.table(when = c(" 2024-01-31", "2024-12-30 "), y = 1:2),
+    "when", "y"
+  )
+  expect_identical(out$data$iso_week_id, c(202405L, 202501L))
+  d <- data.frame(y = 1:3, Intercept = 1:3, a.b = 1:3, .x = 1:3)
+  expect_error(featR:::bayes_validate_data(d, "y", "Intercept"),
+               "cannot use these column names: 'Intercept'")
+  expect_no_error(featR:::bayes_validate_data(d, "y", c("a.b", ".x")))
+})
+
+test_that("only the dotted names brms rejects are refused", {
+  ok <- c("...5", "..", ".x", "..x")
+  bad <- c(".", "...", "..1")
+  d <- stats::setNames(as.data.frame(matrix(1:24, 3)), c("y", ok, bad))
+  expect_no_error(featR:::bayes_validate_data(d, "y", ok))
+  for (nm in bad) {
+    expect_error(featR:::bayes_validate_data(d, "y", nm), "cannot use these")
+  }
 })

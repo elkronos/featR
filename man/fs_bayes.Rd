@@ -34,15 +34,19 @@ because those columns are appended to \code{details$data}.}
 logical for \code{brms::bernoulli()}.}
 
 \item{predictors}{Character vector naming the candidate predictor columns:
-at least one, without duplicates, all present in \code{data}.}
+at least one, without duplicates, all present in \code{data}. brms needs
+syntactic names without a trailing \verb{_} or a \verb{__}, for these and \code{target}.}
 
 \item{date_col}{Name of a date column, or \code{NULL}. When given, an
 \code{iso_week_id} feature (ISO year * 100 + ISO week) is added to the
 predictors, so no target, predictor, or date column may itself be named
 \code{iso_week_id}. \code{iso_week_id} enters the models as a continuous
 covariate, a rough encoding of seasonality; a categorical or cyclic
-encoding may come in a future version. The date column itself is never
-used as a predictor. Default \code{NULL} (no date feature).}
+encoding may come in a future version. A date-time is assigned to the
+week of its calendar date in its own time zone. Text dates must be
+written year first (\code{"2024-01-31"} or \code{"2024/01/31"}), and rows whose value
+cannot be read as a date are dropped with a warning. The date column
+itself is never used as a predictor. Default \code{NULL} (no date feature).}
 
 \item{brm_family}{A model family accepted by \code{brms::brm()}, for example
 \code{stats::gaussian()} (the default) or \code{brms::bernoulli()}.}

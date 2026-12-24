@@ -286,10 +286,25 @@ test_that("svm_rfe_size_ladder builds a short powers-of-two ladder", {
   expect_identical(ladder(5), c(1L, 2L, 4L, 5L))
   expect_identical(ladder(32), c(1L, 2L, 4L, 8L, 16L, 32L))
 
-  big <- ladder(100)
-  expect_lte(length(big), 6L)
-  expect_identical(big[1], 1L)
-  expect_identical(big[length(big)], 100L)
+  # No gaps: a six-entry cap used to drop 2 to 16 for wide data
+  expect_identical(ladder(300),
+                   c(1L, 2L, 4L, 8L, 16L, 32L, 64L, 128L, 256L, 300L))
+})
+
+test_that("SVM-RFE can find a small signal set in wide data", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("kernlab")
+  skip_if_not_installed("e1071")
+
+  x <- withr::with_seed(3, matrix(rnorm(120 * 150), 120))
+  colnames(x) <- paste0("v", seq_len(150))
+  noise <- withr::with_seed(4, rnorm(120, sd = 0.3))
+  y <- factor(ifelse(rowSums(x[, 1:4]) + noise > 0, "a", "b"))
+  res <- withr::with_seed(1, featR:::svm_rfe_rank(x, y, "classification"))
+
+  expect_true(all(c("2", "4", "8") %in% names(res$size_scores)))
+  expect_true(all(paste0("v", 1:4) %in% res$selected))
+  expect_lte(length(res$selected), 8L)
 })
 
 test_that("svm_performance drops NA pairs with a warning and stays consistent", {
@@ -1059,4 +1074,36 @@ test_that("rf_rfe does not hang on a predictor constant inside one CV fold", {
                                  select_method = "rf_rfe",
                                  tune_grid = data.frame(C = 1), seed = 1))
   expect_s3_class(res, "fs_result")
+})
+
+test_that("SVM-RFE for regression does not depend on the target's units", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("kernlab")
+  x <- withr::with_seed(1, matrix(rnorm(80 * 6), 80))
+  colnames(x) <- paste0("v", 1:6)
+  y <- x[, 1] + x[, 2] + withr::with_seed(2, rnorm(80, sd = 0.3))
+  run <- function(k) {
+    withr::with_seed(3, featR:::svm_rfe_rank(x, y * k, "regression"))
+  }
+  ref <- run(1)
+  for (k in c(1e-6, 1e-3, 1000, 1e6)) {
+    out <- run(k)
+    expect_identical(out$ranking, ref$ranking)
+    expect_identical(out$selected, ref$selected)
+    expect_equal(out$size_scores / k, ref$size_scores, tolerance = 1e-6)
+  }
+})
+
+test_that("the regression selection is the same in any units over many seeds", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("kernlab")
+  # createFolds() made different folds for y and 1000 * y
+  pick <- function(seed, k) {
+    x <- withr::with_seed(seed, matrix(rnorm(60 * 6), 60))
+    colnames(x) <- paste0("v", 1:6)
+    y <- x[, 1] + 0.3 * x[, 2] + withr::with_seed(seed + 100, rnorm(60))
+    withr::with_seed(seed, featR:::svm_rfe_rank(x, y * k, "regression"))$selected
+  }
+  seeds <- 1:6  # seeds 4 and 6 used to differ
+  expect_identical(lapply(seeds, pick, k = 1000), lapply(seeds, pick, k = 1))
 })

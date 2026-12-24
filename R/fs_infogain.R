@@ -43,7 +43,7 @@ ig_bins <- function(x) {
   }
 
   iqr_x <- stats::IQR(x, na.rm = TRUE)
-  range_x <- diff(range(x, na.rm = TRUE))
+  range_x <- diff(as.numeric(range(x, na.rm = TRUE)))
 
   if (iqr_x == 0 || range_x == 0) {
     return(2L)
@@ -106,7 +106,7 @@ ig_discretize <- function(x, bins = NULL) {
   # breaks coincide, where cut() stops with "'breaks' are not unique".
   # Merge coinciding breaks instead; if a single bin is all that is left, the
   # finite values are constant to machine precision.
-  rx <- range(xf)
+  rx <- as.numeric(range(xf))
   breaks <- unique(seq.int(rx[1L], rx[2L], length.out = bins + 1L))
   nb <- length(breaks)
   if (nb < 3L || is_numerically_constant(xf)) {
@@ -200,7 +200,10 @@ ig_expand_dates <- function(df, exclude = character(), remove_original = TRUE) {
 #' @noRd
 ig_categorical_target <- function(y, numeric_bins = NULL) {
   if (ig_is_date_like(y)) {
-    return(factor(as.Date(y)))
+    return(factor(as_local_date(y)))
+  }
+  if (inherits(y, "difftime")) {
+    y <- as.numeric(y)
   }
   if (is.numeric(y)) {
     return(ig_discretize(y, bins = numeric_bins))
@@ -269,8 +272,14 @@ ig_score_one <- function(x, y_cat, numeric_bins = NULL) {
   }
 
   # Discretize/normalize the predictor to a factor
+  # A difftime is a number with units, but is.numeric() says FALSE; left
+  # alone, every distinct duration became its own level and the column scored
+  # the maximum possible gain.
+  if (inherits(x, "difftime")) {
+    x <- as.numeric(x)
+  }
   if (ig_is_date_like(x)) {
-    x <- factor(as.Date(x))
+    x <- factor(as_local_date(x))
   } else if (is.numeric(x)) {
     x <- ig_discretize(x, bins = numeric_bins)
   } else if (is.logical(x) || is.character(x)) {
@@ -503,7 +512,9 @@ ig_collisions <- function(tab, score_col) {
 #'   \item The target is always treated as categorical, so `task` is always
 #'     `"classification"`. A numeric target is binned by the same rule, once,
 #'     on all rows where it is observed, so every predictor is scored against
-#'     the same bins. A date target is treated as one class per day.
+#'     the same bins. A date or date-time target is treated as one class
+#'     per calendar day, in the date-time's own time zone.
+#'   \item Durations (`difftime`) are binned like any numeric column.
 #' }
 #'
 #' @section Missing values:

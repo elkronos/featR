@@ -622,31 +622,34 @@ corr_prune_redundant <- function(corr_matrix, threshold) {
   m[!is.finite(m)] <- 0
   diag(m) <- 0
 
-  keep <- rownames(m)
-  dropped <- character(0)
+  # Pruning only removes variables, so the order of the surviving pairs never
+  # changes: sort the flagged pairs once, strongest first (ties in column-major
+  # order), and skip those that have already lost a member.
+  pairs <- which(upper.tri(m) & m > threshold, arr.ind = TRUE)
+  pairs <- pairs[order(-m[pairs], pairs[, 2L], pairs[, 1L]), , drop = FALSE]
 
-  while (length(keep) > 1L) {
-    sub <- m[keep, keep, drop = FALSE]
-    if (!any(sub > threshold)) break
+  active <- rep(TRUE, nrow(m))
+  dropped <- integer(0)
+  for (k in seq_len(nrow(pairs))) {
+    i <- pairs[k, 1L]
+    j <- pairs[k, 2L]
+    if (!active[i] || !active[j]) next
 
-    # strongest remaining pair, upper triangle only
-    ut <- sub
-    ut[lower.tri(ut, diag = TRUE)] <- -Inf
-    hits <- which(ut == max(ut), arr.ind = TRUE)
-    i <- hits[1L, 1L]
-    j <- hits[1L, 2L]
-
-    # mean absolute correlation with the other retained variables
-    avg <- rowSums(sub) / (length(keep) - 1L)
-
-    # i < j, so an exact tie drops the later column (caret's behavior)
-    loser <- if (avg[[i]] > avg[[j]]) keep[[i]] else keep[[j]]
-
+    # Compare mean absolute correlation with the other retained variables.
+    # i < j, so an exact tie drops the later column (caret's behavior). Raw
+    # sums would not do: ties can differ in their last bit, which the division
+    # usually absorbs.
+    n_other <- sum(active) - 1
+    loser <- if (sum(m[i, active]) / n_other > sum(m[j, active]) / n_other) {
+      i
+    } else {
+      j
+    }
+    active[loser] <- FALSE
     dropped <- c(dropped, loser)
-    keep <- setdiff(keep, loser)
   }
 
-  dropped
+  rownames(m)[dropped]
 }
 
 #' Is dichotomous (exactly 2 unique non-NA values)

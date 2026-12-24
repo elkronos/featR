@@ -218,7 +218,9 @@ assert_finite_columns <- function(data, cols = colnames(data), fn) {
 #' @return `TRUE` when `x` is constant to within `tol`.
 #' @noRd
 is_numerically_constant <- function(x, tol = 64 * .Machine$double.eps) {
-  x <- x[is.finite(x)]
+  # Double, not integer: the spread of an integer column spanning more than
+  # .Machine$integer.max overflows to NA and would reach if () below.
+  x <- as.numeric(x[is.finite(x)])
   if (length(x) < 2L) return(TRUE)
   r <- range(x)
   spread <- r[2L] - r[1L]

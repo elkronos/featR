@@ -487,3 +487,30 @@ test_that("is_numerically_constant flags round-off only, not large-offset data",
   expect_false(featR:::is_numerically_constant(1.7e18 + 1e5 * (0:5)))
   expect_false(featR:::is_numerically_constant(1e-300 * (1:10)))
 })
+
+test_that("is_numerically_constant survives integer ranges wider than an integer", {
+  wide <- c(-2000000000L, 2000000000L)
+  expect_no_warning(out <- featR:::is_numerically_constant(wide))
+  expect_false(out)
+})
+
+test_that("as_local_date keeps the calendar date of a date-time's own zone", {
+  x <- as.POSIXct("2024-01-07 20:00", tz = "America/New_York")
+  expect_identical(featR:::as_local_date(x), as.Date("2024-01-07"))
+  expect_identical(featR:::as_local_date(as.POSIXlt(x)), as.Date("2024-01-07"))
+  expect_identical(featR:::as_local_date("2024-01-07"), as.Date("2024-01-07"))
+})
+
+test_that("numeric_design matches model.matrix() on all-numeric frames", {
+  d <- data.frame(a = c(1.5, NA, 3), `b c` = 1:3, check.names = FALSE)[3:1, ]
+  expect_true(featR:::all_plain_numeric(d))
+  ref <- stats::model.matrix(
+    ~ . - 1, stats::model.frame(~ . - 1, d, na.action = stats::na.pass)
+  )
+  out <- featR:::numeric_design(d)
+  expect_equal(unname(out), unname(ref[, ]), ignore_attr = TRUE)
+  expect_identical(colnames(out), c("a", "b c"))
+
+  d$when <- as.Date("2024-01-01") + 0:2
+  expect_false(featR:::all_plain_numeric(d))
+})

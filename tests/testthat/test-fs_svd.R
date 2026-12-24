@@ -503,3 +503,62 @@ test_that("scaling handles columns whose sd() would over- or underflow", {
   expect_error(fs_svd(data.frame(a = rnorm(5), k = rep(1e-170, 5))),
                "zero \\(or undefined\\) variance: k")
 })
+
+test_that("a rank-deficient matrix still gets orthonormal singular vectors", {
+  skip_if_not_installed("RSpectra")
+  x <- withr::with_seed(1, matrix(rbinom(300 * 110, 1, 0.5), 300))
+  x <- cbind(x, x[, 1:15])
+  expect_warning(res <- fs_svd(x, n_singular_values = 118), "not orthonormal")
+  gram <- crossprod(res$left_singular_vectors)
+  expect_equal(gram, diag(118), tolerance = 1e-8)
+  # and a full-rank matrix keeps the approximate solver, silently
+  expect_no_warning(fs_svd(x[, 1:110], n_singular_values = 5))
+})
+
+test_that("the approximate solver is accurate at any scale", {
+  skip_if_not_installed("RSpectra")
+  x <- withr::with_seed(1, matrix(rnorm(80 * 120), 80))
+  want <- svd(x, 0, 0)$d[1:2]
+  for (unit in c(1e-150, 1e-10, 1, 1e10, 1e120)) {
+    for (k in 1:2) {
+      got <- fs_svd(x * unit, n_singular_values = k, scale_input = FALSE,
+                    svd_method = "approx")$singular_values
+      expect_equal(got / unit, want[seq_len(k)], tolerance = 1e-8)
+    }
+  }
+})
+
+test_that("svds() center and scale options also hold in the exact fallback", {
+  skip_if_not_installed("RSpectra")
+  low <- withr::with_seed(1, matrix(rnorm(360), 120) %*% matrix(rnorm(120), 3)) + 5
+  run <- function(x, k, ...) {
+    suppressMessages(suppressWarnings(
+      fs_svd(x, k, scale_input = FALSE, svd_method = "approx",
+             approx_args = list(opts = list(...)))$singular_values
+    ))
+  }
+  centered <- sweep(low, 2, colMeans(low))
+  unit <- sweep(centered, 2, sqrt(colSums(centered^2)), "/")
+  for (k in c(2, 5, 40)) { # approximate, fallback, k = min(dim(x))
+    want <- function(m) svd(m, 0, 0)$d[seq_len(k)]
+    expect_equal(run(low, k, center = TRUE), want(centered))
+    expect_equal(run(low, k, center = rep(5, 40)), want(low - 5))
+    expect_equal(run(low, k, center = TRUE, scale = TRUE), want(unit))
+  }
+  # the same definition as RSpectra itself
+  expect_equal(run(low, 2, center = TRUE, scale = TRUE),
+               RSpectra::svds(low, 2, opts = list(center = TRUE, scale = TRUE))$d)
+  expect_equal(run(low, 2, scale = TRUE),
+               RSpectra::svds(low, 2, opts = list(scale = TRUE))$d)
+  # unnamed and abbreviated arguments reach svds() too
+  for (args in list(list(2, 2, list(center = rep(5, 40))),
+                    list(opt = list(center = rep(5, 40))))) {
+    out <- fs_svd(low, 2, scale_input = FALSE, svd_method = "approx",
+                  approx_args = args)
+    expect_equal(out$singular_values, svd(low - 5, 0, 0)$d[1:2])
+  }
+  # and vectors can still be turned off
+  out <- fs_svd(low, 2, scale_input = FALSE, svd_method = "approx",
+                approx_args = list(nu = 0))
+  expect_equal(out$singular_values, svd(low, 0, 0)$d[1:2])
+})

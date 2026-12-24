@@ -76,3 +76,15 @@ test_that("ordinary rankings are unchanged", {
                        method = "chi", task = "classification")
   expect_identical(summary_table(chi)$feature, c("b", "a"))
 })
+
+test_that("summary() lists selected features first for elimination methods", {
+  scores <- stats::setNames(30:1, paste0("v", 1:30))
+  for (m in c("svm_linear", "boruta", "rfe")) {
+    res <- featR:::new_fs_result(selected = c("v1", "v29"), scores = scores,
+                                 method = m)
+    out <- capture.output(summary(res))
+    rows <- grep("^ +v[0-9]+ ", out, value = TRUE)
+    expect_match(rows[1], "v1 .*\\*")
+    expect_match(rows[2], "v29 .*\\*")
+  }
+})

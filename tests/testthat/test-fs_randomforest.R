@@ -914,3 +914,94 @@ test_that("large-offset predictors are not rejected as all-constant", {
                          control = list(ntree = 50))
   expect_s3_class(res, "fs_result")
 })
+
+test_that("missing date-times and durations are imputed like dates", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  n <- 80
+  d <- withr::with_seed(1, data.frame(x = rnorm(n)))
+  d$when <- as.POSIXct("2024-01-01", tz = "UTC") + seq_len(n) * 3600
+  d$dur <- as.difftime(as.numeric(seq_len(n)), units = "mins")
+  d$y <- d$x + seq_len(n) / 20
+  d$when[3:5] <- NA
+  d$dur[7] <- NA
+  res <- fs_randomforest(d, "y", task = "regression",
+                         control = list(ntree = 30), seed = 1)
+  expect_setequal(names(res$scores), c("x", "when", "dur"))
+})
+
+test_that("stratified downsampling is not one row short from round-off", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  # 58 / 200 * 100 is 28.999999999999996 in floating point
+  d <- withr::with_seed(1, data.frame(x = rnorm(200),
+                                      y = rep(c("a", "b"), c(58, 142))))
+  res <- fs_randomforest(d, "y", task = "classification",
+                         control = list(sample_size = 100, ntree = 5), seed = 1)
+  expect_identical(
+    length(res$details$train_index) + length(res$details$predictions), 100L
+  )
+})
+
+test_that("a sampsize vector must have one entry per class or stratum", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  # A short vector made randomForest read out of bounds and crash R
+  expect_error(
+    fs_randomforest(iris, "Species", "classification",
+                    control = list(sampsize = c(5, 5), ntree = 5), seed = 1),
+    "has 2 entries but the training rows have 3 class"
+  )
+  expect_error(
+    fs_randomforest(iris, "Species", "classification",
+                    control = list(sampsize = c(a = 5, b = 5, c = 5),
+                                   ntree = 5), seed = 1),
+    "must match the class values"
+  )
+})
+
+test_that("a named sampsize is matched to classes by name", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  run <- function(ss) {
+    fs_randomforest(iris, "Species", "classification",
+                    control = list(sampsize = ss, ntree = 20), seed = 1)$scores
+  }
+  expect_identical(run(c(virginica = 2, setosa = 20, versicolor = 9)),
+                   run(c(20, 9, 2)))
+})
+
+test_that("strata without a per-stratum sampsize warns that it is ignored", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  d <- transform(iris, g = rep(c("u", "v"), 75))
+  expect_warning(
+    fs_randomforest(d, "Species", "classification",
+                    control = list(strata = "g", ntree = 5), seed = 1),
+    "'control\\$strata' has no effect"
+  )
+})
+
+test_that("class-wise downsampling of many rows does not overflow", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  n <- 100000L
+  d <- withr::with_seed(1, data.frame(x = rnorm(n)))
+  d$y <- rep(c("a", "b"), c(60000, 40000))
+  # 60000 * 50000 is beyond the integer range
+  res <- fs_randomforest(d, "y", "classification", seed = 1,
+                         control = list(ntree = 1, sample_size = 50000,
+                                        train_ratio = 0.1))
+  expect_length(res$details$predictions, 45000L)
+})
+
+test_that("a date-time target keeps its labels as classes", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
+  d <- withr::with_seed(1, data.frame(x = rnorm(60)))
+  d$y <- as.POSIXct(rep(c("2024-01-01", "2024-02-01"), 30), tz = "UTC")
+  res <- fs_randomforest(d, "y", "classification", seed = 1,
+                         control = list(ntree = 5))
+  expect_identical(levels(res$details$predictions),
+                   c("2024-01-01", "2024-02-01"))
+})

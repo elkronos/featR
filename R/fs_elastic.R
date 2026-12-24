@@ -742,9 +742,37 @@ fs_elastic <- function(data,
 
   local_seed(seed)
 
+  # Only levels present in the rows that will be fitted get a dummy column. An
+  # unused level gave an all-zero column, reported as a zero-variance predictor
+  # the user does not have (or, as the first level, removed the baseline).
+  complete <- stats::complete.cases(data[c(predictor_names, target)])
+  if (any(complete)) {
+    for (nm in predictor_names) {
+      col <- data[[nm]]
+      if (!is.factor(col) && !is.character(col)) next
+      seen <- unique(as.character(col[complete]))
+      lv <- if (is.factor(col)) levels(col) else sort(unique(col))
+      if (!all(lv %in% seen)) {
+        data[[nm]] <- factor(col, levels = lv[lv %in% seen],
+                             ordered = is.ordered(col), exclude = NULL)
+      }
+    }
+    elastic_check_categorical_levels(data, predictor_names)
+  }
+
   elastic_message("Extracting response and predictor variables...", verbose)
-  form <- elastic_formula(target, predictor_names)
-  vars <- elastic_extract_variables(data, form)
+  vars <- if (all_plain_numeric(data[predictor_names])) {
+    # Nothing to encode, so skip the formula: terms() is quadratic in the
+    # number of columns (over 20 s for 6000 predictors).
+    y_raw <- data[[target]]
+    # model.response() would drop the I() class too; caret needs it gone.
+    if (inherits(y_raw, "AsIs")) {
+      oldClass(y_raw) <- setdiff(oldClass(y_raw), "AsIs")
+    }
+    list(y = y_raw, x = numeric_design(data[predictor_names]))
+  } else {
+    elastic_extract_variables(data, elastic_formula(target, predictor_names))
+  }
   y <- vars$y
   x <- vars$x
   if (ncol(x) < 2L) {

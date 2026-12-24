@@ -41,12 +41,13 @@ rfe_guard_rf_funcs <- function(funcs) {
   if (!identical(funcs$fit, caret::rfFuncs$fit)) return(funcs)
   # The factory's enclosing environment is baseenv(), so the closures it
   # returns capture only fit0/pred0/rank0/varies (no featR namespace).
-  factory <- function(fit0, pred0, rank0) {
+  factory <- function(fit0, pred0, rank0, caret_rank) {
     # Force now: the arguments are promises on `funcs`, which is modified
     # below, and a lazy lookup would make each wrapper call itself.
     force(fit0)
     force(pred0)
     force(rank0)
+    force(caret_rank)
     varies <- function(x) {
       if (is.matrix(x)) {
         apply(x, 2L, function(v) length(unique(v[!is.na(v)])) > 1L)
@@ -85,12 +86,30 @@ rfe_guard_rf_funcs <- function(funcs) {
     }
     rank <- function(object, x, y) {
       all_vars <- colnames(x)
+      # Same columns as caret's own table (one per class, Overall, var), so
+      # that caret can rbind() it with the other resamples. A user's own rank
+      # function decides its own columns, so only the two required ones then.
+      zero_row <- function(vars) {
+        out <- data.frame(Overall = rep(0, length(vars)), var = vars,
+                          row.names = vars, stringsAsFactors = FALSE)
+        if (caret_rank && is.factor(y)) for (cl in levels(y)) out[[cl]] <- 0
+        out
+      }
       if (inherits(object, "featr_constant_fit")) {
-        return(data.frame(Overall = rep(0, length(all_vars)), var = all_vars,
-                          row.names = all_vars, stringsAsFactors = FALSE))
+        return(zero_row(all_vars))
       }
       used <- if (is.null(object$featr_vars)) all_vars else object$featr_vars
-      r <- rank0(object, x[, used, drop = FALSE], y)
+      r <- if (caret_rank && length(used) == 1L && is.factor(y)) {
+        # caret's varImp() drops the table to a vector for a one-predictor
+        # classification forest and then fails in order().
+        imp <- randomForest::importance(object)
+        out <- zero_row(used)
+        for (cl in levels(y)) out[[cl]] <- imp[1L, cl]
+        out$Overall <- mean(imp[1L, levels(y)])
+        out
+      } else {
+        rank0(object, x[, used, drop = FALSE], y)
+      }
       miss <- setdiff(all_vars, r$var)
       if (length(miss) > 0L) {
         add <- r[rep(1L, length(miss)), , drop = FALSE]
@@ -105,7 +124,8 @@ rfe_guard_rf_funcs <- function(funcs) {
     list(fit = fit, pred = pred, rank = rank)
   }
   environment(factory) <- baseenv()
-  guarded <- factory(funcs$fit, funcs$pred, funcs$rank)
+  guarded <- factory(funcs$fit, funcs$pred, funcs$rank,
+                     identical(funcs$rank, caret::rfFuncs$rank))
   funcs$fit <- guarded$fit
   funcs$pred <- guarded$pred
   funcs$rank <- guarded$rank
@@ -728,7 +748,8 @@ rfe_train_final <- function(data_df, target, optimal_vars,
 #'       `"repeatedcv"`, `"LOOCV"`, `"boot"`, `"boot632"`, `"LGOCV"` or
 #'       `"test"` (matched ignoring case), and `number` must be at least 2
 #'       for `"cv"` and `"repeatedcv"`. With `"repeatedcv"` and no `repeats`,
-#'       caret's default of 1 is used and a warning says so.
+#'       caret's default of 1 is used and a warning says so. `"boot632"` is
+#'       for regression: with up to 50 classes `caret::rfe()` cannot run it.
 #'     \item `functions` is the caret RFE function set, default
 #'       `caret::rfFuncs`. A supplied set must contain the functions
 #'       `summary`, `fit`, `pred`, `rank`, `selectSize` and `selectVar`.
@@ -925,6 +946,14 @@ fs_recursivefeature <- function(data,
            call. = FALSE)
     }
     assert_class_labels(y_raw, target)
+    if (identical(rfe_control$method, "boot632") && nlevels(y_raw) <= 50L) {
+      # caret::rfe() itself fails here with "undefined columns selected": it
+      # adds confusion-matrix columns (only up to 50 classes) that its 632
+      # estimate then cannot find.
+      stop("'rfe_control$method' = 'boot632' does not work for classification ",
+           "in caret::rfe() (with up to 50 classes); use 'boot' or 'cv'.",
+           call. = FALSE)
+    }
   }
 
   # Seed applies to the split and to RFE resampling; restored on exit.
@@ -970,7 +999,8 @@ fs_recursivefeature <- function(data,
     if (is.factor(train_raw[[nm]])) {
       before_na <- is.na(test_raw[[nm]])
       test_raw[[nm]] <- factor(as.character(test_raw[[nm]]),
-                               levels = levels(train_raw[[nm]]))
+                               levels = levels(train_raw[[nm]]),
+                               ordered = is.ordered(train_raw[[nm]]))
       n_unseen <- n_unseen + sum(is.na(test_raw[[nm]]) & !before_na)
     }
   }

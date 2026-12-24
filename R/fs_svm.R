@@ -240,6 +240,27 @@ svm_center_scale <- function(x, ref = x) {
   out
 }
 
+#' Standardize a regression response for SVM-RFE
+#'
+#' The cost `C = 1` and the insensitivity band `epsilon = 0.1` are in units of
+#' the response. Unscaled, a small-valued target sat entirely inside the band
+#' (no support vectors, so an error) and a large-valued one pushed every
+#' coefficient to the cost bound, which degraded the ranking.
+#'
+#' @return A list with the (scaled) `y`, `center` and `scale`. Classification
+#'   targets and constant responses are not scaled.
+#' @noRd
+svm_response_scale <- function(y, task) {
+  if (task == "classification") {
+    return(list(y = y, center = 0, scale = 1))
+  }
+  y <- as.numeric(y)
+  center <- mean(y)
+  scale <- if (is_numerically_constant(y)) 1 else stats::sd(y)
+  if (!is.finite(scale) || scale == 0) scale <- 1
+  list(y = (y - center) / scale, center = center, scale = scale)
+}
+
 #' Fit the linear SVM used by every SVM-RFE step
 #'
 #' `kpar = list()` is passed explicitly so that kernlab does not print its
@@ -368,24 +389,23 @@ svm_rfe_weights <- function(fit, features) {
 
 #' Candidate subset sizes for the SVM-RFE size search
 #'
-#' The ladder is the powers of two up to the number of features plus the full
-#' size, trimmed to at most `max_sizes` entries (always keeping 1 and the
-#' full size) so that the cross-validated search stays cheap.
+#' Every power of two below the number of features, plus the full size. The
+#' ladder must not be thinned: it used to be cut to six entries by dropping
+#' the small sizes after 1, so with 300 features nothing between 1 and 32 was
+#' ever considered. Extra sizes are cheap, because each fold runs the
+#' elimination once whatever the number of sizes, and the ladder only grows
+#' with `log2(p)`.
 #'
 #' @param p Number of ranked features.
-#' @param max_sizes Maximum number of candidate sizes.
 #' @return Increasing integer vector of candidate sizes.
 #' @noRd
-svm_rfe_size_ladder <- function(p, max_sizes = 6L) {
+svm_rfe_size_ladder <- function(p) {
   p <- as.integer(p)
   if (is.na(p) || p <= 1L) {
     return(1L)
   }
   sizes <- as.integer(2^(0:floor(log2(p))))
   sizes <- sort(unique(c(sizes[sizes <= p], p)))
-  if (length(sizes) > max_sizes) {
-    sizes <- sort(unique(c(1L, utils::tail(sizes, max_sizes - 1L))))
-  }
   as.integer(sizes)
 }
 
@@ -495,6 +515,9 @@ svm_rfe_fold_scores <- function(x, y, task, sizes, idx) {
       return(out)
     }
   }
+  y_scale <- svm_response_scale(y_train, task)
+  y_train <- y_scale$y
+
   x_train <- svm_center_scale(x[train_idx, , drop = FALSE])
   x_test <- svm_center_scale(x[idx, , drop = FALSE],
                              ref = x[train_idx, , drop = FALSE])
@@ -526,7 +549,8 @@ svm_rfe_fold_scores <- function(x, y, task, sizes, idx) {
     out[j] <- if (task == "classification") {
       mean(as.character(pred) == as.character(y_test))
     } else {
-      sqrt(mean((as.numeric(pred) - as.numeric(y_test))^2))
+      pred_y <- as.numeric(pred) * y_scale$scale + y_scale$center
+      sqrt(mean((pred_y - as.numeric(y_test))^2))
     }
   }
   out
@@ -592,7 +616,8 @@ svm_rfe_rank <- function(x, y, task, nfolds = 5L, n_features = NULL,
     n_features <- min(n_features, p)
   }
 
-  full <- svm_rfe_eliminate(x, y, task, verbose = verbose)
+  full <- svm_rfe_eliminate(x, svm_response_scale(y, task)$y, task,
+                            verbose = verbose)
   ranking <- full$ranking
   criterion <- full$criterion
 
@@ -605,8 +630,10 @@ svm_rfe_rank <- function(x, y, task, nfolds = 5L, n_features = NULL,
   } else {
     sizes <- svm_rfe_size_ladder(p)
     k_folds <- max(2L, min(as.integer(nfolds), length(y)))
-    folds <- caret::createFolds(y, k = k_folds, list = TRUE,
-                                returnTrain = FALSE)
+    # Standardized: createFolds() orders a numeric target's bins by their text
+    # labels, so its folds would change with the units.
+    folds <- caret::createFolds(svm_response_scale(y, task)$y, k = k_folds,
+                                list = TRUE, returnTrain = FALSE)
     fold_scores <- vapply(
       folds,
       function(idx) svm_rfe_fold_scores(x_raw, y, task, sizes, idx),
@@ -967,22 +994,23 @@ svm_performance <- function(predictions, actuals, task) {
 #'
 #' With `n_features` supplied, SVM-RFE keeps exactly that many features from
 #' the top of the ranking. Otherwise it scores a short ladder of candidate
-#' sizes: the powers of two up to the number of features, plus the full
-#' size, trimmed to at most six entries but always including 1 and the full
-#' size. Each size is scored by `nfolds`-fold cross-validation with the same
+#' sizes: 1, 2, 4, and so on through every power of two up to the number of
+#' features, plus the full size. Each size is scored by `nfolds`-fold cross-validation with the same
 #' linear SVM, on folds shared by every size. Inside each fold, the
 #' standardization and the whole elimination are re-run on that fold's
 #' training rows, and the top features of that fold's ranking are scored on
 #' its held-out rows, so no size is scored by a ranking that has seen the
 #' rows it is scored on. The size with the highest mean accuracy
 #' (classification) or the lowest mean RMSE (regression) wins, ties going to
-#' the smaller size. The kept features are the top of the ranking computed
+#' the smaller size. For regression the target is standardized the same way,
+#' so the selection does not depend on its units (RMSE is reported in the
+#' original units). The kept features are the top of the ranking computed
 #' on the whole training split. If no size could be scored, all features are
 #' kept with a warning.
 #'
 #' Each entry of `details$selection$size_scores` is an honest estimate for
-#' its own size. The entry for the chosen size, though, is the best of up to
-#' six noisy estimates and so is optimistic; on pure noise it typically sits
+#' its own size. The entry for the chosen size, though, is the best of
+#' several noisy estimates and so is optimistic; on pure noise it typically sits
 #' a few points above chance.
 #'
 #' ## Random-forest screening

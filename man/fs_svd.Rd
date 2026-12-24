@@ -44,8 +44,11 @@ approximate solver is considered only when \code{min(dim(x))} exceeds it.
 Default 100.}
 
 \item{approx_args}{List of extra arguments passed to \code{RSpectra::svds()},
-for example \code{tol} or \code{opts}. It must not include \code{A} or \code{k}, which are
-set from \code{x} and \code{n_singular_values}.}
+for example \code{list(opts = list(tol = 1e-6))} (\code{svds()} reads \code{tol} only
+inside \code{opts}). It must not include \code{A} or \code{k}, which are set from \code{x} and
+\code{n_singular_values}. Used only when the approximate solver is chosen, so
+with \code{svd_method = "auto"} prefer \code{scale_input} to \code{opts$center} and
+\code{opts$scale}.}
 
 \item{verbose}{Logical; print progress messages. Default \code{FALSE}.}
 }

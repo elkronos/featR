@@ -13,9 +13,17 @@ name: test-coverage
 
 permissions: read-all
 
+# A new push to a pull request replaces the runs of its older commits, which
+# would otherwise keep machines busy. Runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test-coverage:
     runs-on: ubuntu-latest
+    # Stop a hung job instead of holding a machine for GitHub's six hours.
+    timeout-minutes: 45
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -70,12 +78,12 @@ jobs:
         shell: Rscript {0}
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: coverage-report
           path: cobertura.xml
 
       - name: Show testthat output
-        if: always()
+        if: ${{ !cancelled() }}
         run: find '${{ runner.temp }}/package' -name 'testthat.Rout*' -exec cat '{}' \; || true
         shell: bash

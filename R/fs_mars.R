@@ -83,6 +83,76 @@ mars_sample_rows <- function(data, sample_size, seed, verbose = FALSE) {
   data
 }
 
+#' Give categorical predictors the levels observed in the training rows
+#'
+#' Character predictors become factors, and factor levels without training
+#' rows are dropped. A held-out row carrying a level the training rows never
+#' saw cannot be encoded, so it is dropped with a warning, as `fs_svm()` does;
+#' `predict()` otherwise stopped with "factor x has new levels" after the
+#' whole tuning run. Ordered factors stay ordered.
+#'
+#' @param train,test data.tables.
+#' @param predictors Character vector of predictor names.
+#' @return A list with the aligned `train` and `test`.
+#' @noRd
+mars_align_levels <- function(train, test, predictors) {
+  unseen <- rep(FALSE, nrow(test))
+  for (nm in predictors) {
+    x <- train[[nm]]
+    if (!is.factor(x) && !is.character(x)) next
+    x <- if (is.factor(x)) droplevels(x) else factor(x)
+    # exclude = NULL and %in% keep an explicit NA level (from addNA()), which
+    # is.na() would report as unseen.
+    chr <- as.character(test[[nm]])
+    x_test <- factor(chr, levels = levels(x), exclude = NULL,
+                     ordered = is.ordered(x))
+    unseen <- unseen | !chr %in% levels(x)
+    data.table::set(train, j = nm, value = x)
+    data.table::set(test, j = nm, value = x_test)
+  }
+  lasso_check_categorical_levels(
+    train[, predictors, with = FALSE], "fs_mars"
+  )
+  if (any(unseen)) {
+    warning(sprintf(
+      "Dropped %d test row(s) containing predictor factor levels unseen in the training set.",
+      sum(unseen)
+    ), call. = FALSE)
+    .mars_seen_idx <- which(!unseen)
+    test <- test[.mars_seen_idx]
+    if (nrow(test) == 0L) {
+      stop("All test rows contained predictor factor levels unseen in the ",
+           "training set; adjust 'train_ratio' or check the data.",
+           call. = FALSE)
+    }
+  }
+  list(train = train, test = test)
+}
+
+#' Which predictor each encoded (dummy) column comes from
+#'
+#' Read from `model.matrix()`'s own bookkeeping. Guessing from the names is
+#' wrong when one predictor's name is a prefix of another's dummy: factor `x`
+#' with level `10` gives `x10`, which was credited to a numeric `x1`.
+#'
+#' @param train data.table whose categorical columns are factors.
+#' @param predictors Character vector of predictor names.
+#' @return Named character vector: encoded column name -> predictor name.
+#' @noRd
+mars_encoding <- function(train, predictors) {
+  is_num <- vapply(train[, predictors, with = FALSE], is.numeric, logical(1L))
+  out <- stats::setNames(predictors[is_num], predictors[is_num])
+  for (nm in predictors[!is_num]) {
+    # One row is enough: factors carry their levels.
+    one <- as.data.frame(train[1L, nm, with = FALSE])
+    mm <- stats::model.matrix(stats::reformulate(backtick(nm)), data = one)
+    cols <- unbacktick_names(setdiff(colnames(mm), "(Intercept)"))
+    out <- c(out, stats::setNames(rep(nm, length(cols)), cols))
+  }
+  assert_unique_encoded_names(names(out), NULL, "fs_mars")
+  out
+}
+
 #' Hyperparameter grid for earth
 #' @noRd
 mars_hyper_grid <- function(degree, nprune) {
@@ -378,9 +448,12 @@ mars_importance_vector <- function(vi) {
 #' @param importance Named numeric vector from `mars_importance_vector()`.
 #' @param predictors Character vector of candidate predictor names.
 #' @param floor Single flag; floor the scores at 0 (default `TRUE`).
+#' @param encoding Optional `mars_encoding()` map from encoded column name to
+#'   predictor. Names not in it fall back to longest-prefix matching.
 #' @return A named numeric vector, one entry per candidate predictor.
 #' @noRd
-mars_predictor_scores <- function(importance, predictors, floor = TRUE) {
+mars_predictor_scores <- function(importance, predictors, floor = TRUE,
+                                  encoding = NULL) {
   scores <- stats::setNames(rep(if (floor) 0 else -Inf, length(predictors)),
                             predictors)
   if (is.null(importance) || length(importance) == 0L ||
@@ -396,6 +469,7 @@ mars_predictor_scores <- function(importance, predictors, floor = TRUE) {
   # therefore never over-stripped.
   resolve <- function(nm) {
     repeat {
+      if (nm %in% names(encoding)) return(encoding[[nm]])
       if (nm %in% predictors || any(startsWith(nm, predictors))) return(nm)
       nxt <- unbacktick_names(nm)
       if (identical(nxt, nm)) return(nm)
@@ -431,10 +505,12 @@ mars_predictor_scores <- function(importance, predictors, floor = TRUE) {
 #'
 #' @param model A fitted `caret::train` object wrapping an earth model.
 #' @param predictors Character vector of candidate predictor names.
+#' @param encoding Optional `mars_encoding()` map from encoded column name to
+#'   predictor. Names not in it fall back to longest-prefix matching.
 #' @return A named logical vector over `predictors`, or NULL when the final
 #'   model does not expose earth's term structure.
 #' @noRd
-mars_used_predictors <- function(model, predictors) {
+mars_used_predictors <- function(model, predictors, encoding = NULL) {
   fm <- tryCatch(model$finalModel, error = function(e) NULL)
   dirs <- fm$dirs
   terms <- fm$selected.terms
@@ -445,7 +521,7 @@ mars_used_predictors <- function(model, predictors) {
   d <- dirs[terms, , drop = FALSE]
   cols <- colnames(dirs)[colSums(abs(d)) > 0]
   hits <- mars_predictor_scores(stats::setNames(rep(1, length(cols)), cols),
-                                predictors)
+                                predictors, encoding = encoding)
   hits > 0
 }
 
@@ -595,9 +671,12 @@ mars_evaluate <- function(model, test, target, verbose = FALSE) {
 #' 5. Near-zero-variance predictors (see `remove_nzv`) and highly correlated
 #'    numeric predictors (see `corr_cut`) are identified on the training rows
 #'    only and dropped from both halves.
-#' 6. `caret::train()` tunes earth under repeated cross-validation with
+#' 6. Categorical predictors keep the levels observed in the training rows.
+#'    Held-out rows with a level never seen in training are dropped with a
+#'    warning.
+#' 7. `caret::train()` tunes earth under repeated cross-validation with
 #'    `preProcess = c("center", "scale")` applied inside each resample.
-#' 7. The final model is evaluated on the held-out rows.
+#' 8. The final model is evaluated on the held-out rows.
 #'
 #' `search = "grid"` tunes over `expand.grid(nprune, degree)`.
 #' `search = "random"` ignores that grid and evaluates `tuneLength` random
@@ -621,12 +700,10 @@ mars_evaluate <- function(model, test, target, verbose = FALSE) {
 #' keeps its signed importance.
 #'
 #' caret expands factors into dummy columns before fitting, so each
-#' importance row is attributed back to its source predictor by name (the
-#' longest candidate name it starts with), and a predictor keeps the largest
-#' importance of its dummy columns. This attribution is ambiguous when one
-#' predictor's name is a prefix of another predictor's dummy column name.
-#' The backticks caret adds around non-syntactic names are stripped first, so
-#' such columns are attributed like any other.
+#' importance row is attributed back to the predictor its column was built
+#' from, and a predictor keeps the largest importance of its dummy columns.
+#' If a dummy column would have the same name as another column (factor `g`
+#' with level `1` next to a column `g1`), the call stops with an error.
 #'
 #' @section Classification:
 #' Class imbalance is handled by `sampling = "up"` in
@@ -904,6 +981,11 @@ fs_mars <- function(data,
          call. = FALSE)
   }
 
+  aligned <- mars_align_levels(train, test, candidate_predictors)
+  train <- aligned$train
+  test <- aligned$test
+  encoding <- mars_encoding(train, candidate_predictors)
+
   # ---- Tuning setup ---------------------------------------------------------
   hyperParameters <- mars_hyper_grid(degree, nprune)
   tune_n <- if (identical(search, "random")) tuneLength else nrow(hyperParameters)
@@ -949,7 +1031,7 @@ fs_mars <- function(data,
   imp_vec <- mars_importance_vector(ev$varimp)
   if (is.null(imp_vec)) {
     scores <- NULL
-    used <- mars_used_predictors(model, candidate_predictors)
+    used <- mars_used_predictors(model, candidate_predictors, encoding)
     selected_features <- if (is.null(used)) character(0) else names(used)[used]
     if (is.null(used)) {
       warning("Variable importance and the final earth model's terms are ",
@@ -957,18 +1039,19 @@ fs_mars <- function(data,
               call. = FALSE)
     }
   } else {
-    scores <- mars_predictor_scores(imp_vec, candidate_predictors)
+    scores <- mars_predictor_scores(imp_vec, candidate_predictors,
+                                    encoding = encoding)
     # Select what the final earth model actually uses. earth's GCV importance
     # can be zero or negative for a predictor that sits in the final model
     # (adding its terms raised the GCV at some pruning step), so "importance
     # > 0" silently dropped predictors the model retained. Such a predictor
     # keeps its signed importance; predictors outside the model score 0.
-    used <- mars_used_predictors(model, candidate_predictors)
+    used <- mars_used_predictors(model, candidate_predictors, encoding)
     if (is.null(used)) {
       keep <- scores > 0
     } else {
       raw <- mars_predictor_scores(imp_vec, candidate_predictors,
-                                   floor = FALSE)
+                                   floor = FALSE, encoding = encoding)
       scores <- ifelse(used, raw, 0)
       keep <- used
     }

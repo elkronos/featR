@@ -77,7 +77,8 @@ unsup_scores <- function(dt,
           }
           r <- range(col)
         }
-        diff(r)
+        # as.numeric(): diff() of an integer range can overflow to NA.
+        diff(as.numeric(r))
       },
       numeric(1L)
     ),
@@ -102,6 +103,17 @@ unsup_scores <- function(dt,
   )
 
   scores <- as.numeric(scores)
+
+  # A column that is constant up to round-off (0.3 next to 0.1 + 0.2) has a
+  # spread around 1e-17 instead of 0, which passed the default `score > 0`
+  # rule. Same relative test as the rest of the package.
+  if (method %in% c("variance", "mad", "iqr", "range")) {
+    residue <- which(is.finite(scores) & scores > 0)
+    residue <- residue[vapply(residue, function(j) {
+      is_numerically_constant(dt[[j]])
+    }, logical(1L))]
+    scores[residue] <- 0
+  }
   names(scores) <- names(dt)
   scores
 }
@@ -143,6 +155,10 @@ unsup_scores <- function(dt,
 #'     explicitly silences it.
 #'   \item `"n_unique"`: number of distinct non-`NA` values.
 #' }
+#'
+#' Under `"variance"`, `"mad"`, `"iqr"`, and `"range"`, a column that is
+#' constant up to floating-point round-off (its spread is below about `1e-14`
+#' of its magnitude, as for a mix of `0.3` and `0.1 + 0.2`) scores exactly 0.
 #'
 #' A feature whose score is `NA` is never selected, whether `action` is
 #' `"keep"` or `"remove"`, and a warning reports how many features were

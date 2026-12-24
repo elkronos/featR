@@ -46,14 +46,19 @@ order when they kept the low side of the threshold
 \code{"remove"}), so the kept features come first.
 }
 
-Two methods select by something other than a cut on the score. For them
-the selected features are listed first, each group ordered by score, so
+Selected features are always listed first, each group ordered by score, so
 a kept feature is never ranked below, or truncated out behind, a dropped
-one:
+one. This matters for the methods that select by something other than a cut
+on the score:
 \itemize{
 \item \code{\link[=fs_mars]{fs_mars()}} selects every predictor the final earth model uses.
 A used predictor can have a zero or negative GCV importance while
 pruned predictors score 0.
+\item \code{\link[=fs_recursivefeature]{fs_recursivefeature()}} and \code{\link[=fs_svm]{fs_svm()}} with feature selection keep
+the features that survive elimination, but score every candidate by its
+importance in the full-size model.
+\item \code{\link[=fs_boruta]{fs_boruta()}} can drop an important feature because it is
+correlated with a stronger one.
 \item \code{\link[=fs_correlation]{fs_correlation()}} with \code{prune = TRUE} scores each variable by its
 largest absolute correlation with any other (larger means more
 redundant) and keeps one member of each redundant pair. Rows are in

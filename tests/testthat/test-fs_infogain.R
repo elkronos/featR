@@ -582,3 +582,31 @@ test_that("resolvable large-magnitude values are not collapsed into one bin", {
   res <- fs_infogain(d, "y")
   expect_gt(res$scores[["t"]], 0.5)
 })
+
+test_that("a date-time target is one class per day in its own time zone", {
+  # 8pm and 2am in New York are the same UTC day but different local days
+  when <- as.POSIXct("2024-01-01 20:00", tz = "America/New_York") +
+    rep(c(0, 6 * 3600), 20)
+  d <- data.frame(x = rep(c("a", "b"), 20), when = when)
+  expect_equal(fs_infogain(d, "when")$scores[["x"]], 1)
+})
+
+test_that("difftime columns are binned like numbers", {
+  mins <- withr::with_seed(1, rnorm(100))
+  d <- data.frame(num = mins, dur = as.difftime(mins, units = "mins"),
+                  y = rep(0:1, 50))
+  s <- fs_infogain(d, "y")$scores
+  expect_identical(s[["dur"]], s[["num"]])
+  expect_lt(s[["dur"]], 0.5)
+
+  d$t2 <- as.difftime(mins, units = "mins")
+  expect_identical(fs_infogain(d[c("y", "t2")], "t2")$scores,
+                   fs_infogain(data.frame(y = d$y, t2 = mins), "t2")$scores)
+})
+
+test_that("integer columns spanning more than the integer range are scored", {
+  d <- data.frame(a = rep(c(-2000000000L, 2000000000L), each = 20),
+                  y = rep(0:1, each = 20))
+  expect_no_warning(res <- fs_infogain(d, "y"))
+  expect_equal(res$scores[["a"]], 1)
+})

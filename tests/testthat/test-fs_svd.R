@@ -550,6 +550,13 @@ test_that("svds() center and scale options also hold in the exact fallback", {
                RSpectra::svds(low, 2, opts = list(center = TRUE, scale = TRUE))$d)
   expect_equal(run(low, 2, scale = TRUE),
                RSpectra::svds(low, 2, opts = list(scale = TRUE))$d)
+  # unnamed and abbreviated arguments reach svds() too
+  for (args in list(list(2, 2, list(center = rep(5, 40))),
+                    list(opt = list(center = rep(5, 40))))) {
+    out <- fs_svd(low, 2, scale_input = FALSE, svd_method = "approx",
+                  approx_args = args)
+    expect_equal(out$singular_values, svd(low - 5, 0, 0)$d[1:2])
+  }
   # and vectors can still be turned off
   out <- fs_svd(low, 2, scale_input = FALSE, svd_method = "approx",
                 approx_args = list(nu = 0))

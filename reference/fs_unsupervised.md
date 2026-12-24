@@ -158,6 +158,11 @@ The six values of `method`:
 
 - `"n_unique"`: number of distinct non-`NA` values.
 
+Under `"variance"`, `"mad"`, `"iqr"`, and `"range"`, a column that is
+constant up to floating-point round-off (its spread is below about
+`1e-14` of its magnitude, as for a mix of `0.3` and `0.1 + 0.2`) scores
+exactly 0.
+
 A feature whose score is `NA` is never selected, whether `action` is
 `"keep"` or `"remove"`, and a warning reports how many features were
 excluded this way.

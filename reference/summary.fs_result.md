@@ -60,15 +60,24 @@ The other rules are:
   (`direction = "below"` with `action = "keep"`, or `"above"` with
   `"remove"`), so the kept features come first.
 
-Two methods select by something other than a cut on the score. For them
-the selected features are listed first, each group ordered by score, so
-a kept feature is never ranked below, or truncated out behind, a dropped
-one:
+Selected features are always listed first, each group ordered by score,
+so a kept feature is never ranked below, or truncated out behind, a
+dropped one. This matters for the methods that select by something other
+than a cut on the score:
 
 - [`fs_mars()`](https://elkronos.github.io/featR/reference/fs_mars.md)
   selects every predictor the final earth model uses. A used predictor
   can have a zero or negative GCV importance while pruned predictors
   score 0.
+
+- [`fs_recursivefeature()`](https://elkronos.github.io/featR/reference/fs_recursivefeature.md)
+  and [`fs_svm()`](https://elkronos.github.io/featR/reference/fs_svm.md)
+  with feature selection keep the features that survive elimination, but
+  score every candidate by its importance in the full-size model.
+
+- [`fs_boruta()`](https://elkronos.github.io/featR/reference/fs_boruta.md)
+  can drop an important feature because it is correlated with a stronger
+  one.
 
 - [`fs_correlation()`](https://elkronos.github.io/featR/reference/fs_correlation.md)
   with `prune = TRUE` scores each variable by its largest absolute

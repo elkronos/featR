@@ -15,7 +15,7 @@ approximation of the matrix in the least-squares sense."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -122,8 +122,11 @@ Default 100.</p></dd>
 
 <dt id="arg-approx-args">approx_args<a class="anchor" aria-label="anchor" href="#arg-approx-args"></a></dt>
 <dd><p>List of extra arguments passed to <code><a href="https://rdrr.io/pkg/RSpectra/man/svds.html" class="external-link">RSpectra::svds()</a></code>,
-for example <code>tol</code> or <code>opts</code>. It must not include <code>A</code> or <code>k</code>, which are
-set from <code>x</code> and <code>n_singular_values</code>.</p></dd>
+for example <code>list(opts = list(tol = 1e-6))</code> (<code>svds()</code> reads <code>tol</code> only
+inside <code>opts</code>). It must not include <code>A</code> or <code>k</code>, which are set from <code>x</code> and
+<code>n_singular_values</code>. Used only when the approximate solver is chosen, so
+with <code>svd_method = "auto"</code> prefer <code>scale_input</code> to <code>opts$center</code> and
+<code>opts$scale</code>.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>

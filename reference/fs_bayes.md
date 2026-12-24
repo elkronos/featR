@@ -51,7 +51,8 @@ fs_bayes(
 - predictors:
 
   Character vector naming the candidate predictor columns: at least one,
-  without duplicates, all present in `data`.
+  without duplicates, all present in `data`. brms needs syntactic names
+  without a trailing `_` or a `__`, for these and `target`.
 
 - date_col:
 
@@ -60,8 +61,11 @@ fs_bayes(
   predictor, or date column may itself be named `iso_week_id`.
   `iso_week_id` enters the models as a continuous covariate, a rough
   encoding of seasonality; a categorical or cyclic encoding may come in
-  a future version. The date column itself is never used as a predictor.
-  Default `NULL` (no date feature).
+  a future version. A date-time is assigned to the week of its calendar
+  date in its own time zone. Text dates must be written year first
+  (`"2024-01-31"` or `"2024/01/31"`), and rows whose value cannot be
+  read as a date are dropped with a warning. The date column itself is
+  never used as a predictor. Default `NULL` (no date feature).
 
 - brm_family:
 

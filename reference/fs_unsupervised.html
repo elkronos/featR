@@ -11,7 +11,7 @@ drops each column by comparing its score with threshold."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -187,7 +187,10 @@ warning fires only when all three of <code>threshold</code>, <code>direction</co
 <code>action</code> are left at their defaults; passing any one of them
 explicitly silences it.</p></li>
 <li><p><code>"n_unique"</code>: number of distinct non-<code>NA</code> values.</p></li>
-</ul><p>A feature whose score is <code>NA</code> is never selected, whether <code>action</code> is
+</ul><p>Under <code>"variance"</code>, <code>"mad"</code>, <code>"iqr"</code>, and <code>"range"</code>, a column that is
+constant up to floating-point round-off (its spread is below about <code>1e-14</code>
+of its magnitude, as for a mix of <code>0.3</code> and <code>0.1 + 0.2</code>) scores exactly 0.</p>
+<p>A feature whose score is <code>NA</code> is never selected, whether <code>action</code> is
 <code>"keep"</code> or <code>"remove"</code>, and a warning reports how many features were
 excluded this way.</p>
 <p>Columns are subset by position, never by name, so duplicated column names

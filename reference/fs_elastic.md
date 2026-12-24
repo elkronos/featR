@@ -247,12 +247,12 @@ resample trains on.
 ## Tuning grid and metrics
 
 `lambda_seq = NULL` (the default) tunes over the lambda path that
-[`glmnet::glmnet()`](https://glmnet.stanford.edu/reference/glmnet.html)
-itself proposes at each alpha (up to 50 values per alpha), which is
-scaled to the data, instead of a fixed sequence that spends most of its
-fits on irrelevant lambdas. Only the candidate values come from the full
-data, as in caret's own default glmnet grid; which pair wins is still
-decided by resampling. With `use_pca = TRUE` the path is computed on the
+[`glmnet::glmnet()`](https://rdrr.io/pkg/glmnet/man/glmnet.html) itself
+proposes at each alpha (up to 50 values per alpha), which is scaled to
+the data, instead of a fixed sequence that spends most of its fits on
+irrelevant lambdas. Only the candidate values come from the full data,
+as in caret's own default glmnet grid; which pair wins is still decided
+by resampling. With `use_pca = TRUE` the path is computed on the
 original predictors, so it only approximates the scale of the
 components; pass `lambda_seq` if you need control over it.
 

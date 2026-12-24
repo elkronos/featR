@@ -1,7 +1,7 @@
 # Lasso feature selection with cross-validation
 
 Fits a lasso (or elastic-net) regression with
-[`glmnet::cv.glmnet()`](https://glmnet.stanford.edu/reference/cv.glmnet.html)
+[`glmnet::cv.glmnet()`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html)
 and selects the predictors whose coefficient is non-zero at the
 cross-validated penalty. The outcome must be numeric; only the gaussian
 family is fitted.
@@ -50,7 +50,7 @@ fs_lasso(
 - nfolds:
 
   Integer \>= 3; default 5. Number of cross-validation folds passed to
-  [`glmnet::cv.glmnet()`](https://glmnet.stanford.edu/reference/cv.glmnet.html),
+  [`glmnet::cv.glmnet()`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html),
   which rejects anything smaller than 3. When `custom_folds` is
   supplied, those fold IDs define the folds and `nfolds` only bounds
   which IDs are valid, so `custom_folds` must also define at least 3
@@ -59,7 +59,7 @@ fs_lasso(
 - standardize:
 
   Logical; default `TRUE`. Passed to
-  [`glmnet::cv.glmnet()`](https://glmnet.stanford.edu/reference/cv.glmnet.html),
+  [`glmnet::cv.glmnet()`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html),
   and also sets the scale `scores` is ranked on (see "How scores are
   scaled").
 

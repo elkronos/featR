@@ -13,7 +13,7 @@ final model uses, together with their variable importance."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -239,6 +239,9 @@ of the rows for training and holds the rest out.</p></li>
 <li><p>Near-zero-variance predictors (see <code>remove_nzv</code>) and highly correlated
 numeric predictors (see <code>corr_cut</code>) are identified on the training rows
 only and dropped from both halves.</p></li>
+<li><p>Categorical predictors keep the levels observed in the training rows.
+Held-out rows with a level never seen in training are dropped with a
+warning.</p></li>
 <li><p><code><a href="https://rdrr.io/pkg/caret/man/train.html" class="external-link">caret::train()</a></code> tunes earth under repeated cross-validation with
 <code>preProcess = c("center", "scale")</code> applied inside each resample.</p></li>
 <li><p>The final model is evaluated on the held-out rows.</p></li>
@@ -265,12 +268,10 @@ earth model is reported in <code>selected</code>. Predictors earth pruned away s
 a predictor the final model still uses; such a predictor is selected and
 keeps its signed importance.</p>
 <p>caret expands factors into dummy columns before fitting, so each
-importance row is attributed back to its source predictor by name (the
-longest candidate name it starts with), and a predictor keeps the largest
-importance of its dummy columns. This attribution is ambiguous when one
-predictor's name is a prefix of another predictor's dummy column name.
-The backticks caret adds around non-syntactic names are stripped first, so
-such columns are attributed like any other.</p>
+importance row is attributed back to the predictor its column was built
+from, and a predictor keeps the largest importance of its dummy columns.
+If a dummy column would have the same name as another column (factor <code>g</code>
+with level <code>1</code> next to a column <code>g1</code>), the call stops with an error.</p>
     </div>
     <div class="section level2">
     <h2 id="classification">Classification<a class="anchor" aria-label="anchor" href="#classification"></a></h2>

@@ -58,7 +58,7 @@ exactly to zero, and the predictors left with a non-zero coefficient are
 the selection.
 [`fs_lasso()`](https://elkronos.github.io/featR/reference/fs_lasso.md)
 fits it with
-[`glmnet::cv.glmnet()`](https://glmnet.stanford.edu/reference/cv.glmnet.html),
+[`glmnet::cv.glmnet()`](https://rdrr.io/pkg/glmnet/man/cv.glmnet.html),
 choosing the penalty strength by cross-validation (`nfolds = 5` by
 default). It handles numeric outcomes only (gaussian family); for
 classification, use

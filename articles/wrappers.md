@@ -142,15 +142,15 @@ the ranking uses the primal weight vector, which exists only for a
 linear kernel. For a radial or polynomial kernel, use
 `select_method = "rf_rfe"`, which screens with random forests instead.
 Without `n_features`, cross-validation chooses how many features to keep
-from a short ladder of sizes: the powers of two up to the number of
-features plus the full size, at most six sizes, always including 1.
-Missing values in the target or predictors are an error.
+from a short ladder of sizes: every power of two from 1 up to the number
+of features, plus the full size. Missing values in the target or
+predictors are an error.
 
 Selection runs on the training split (`train_ratio = 0.7` by default),
 and `details$performance` comes from the untouched test split, so it is
 the honest estimate. Two other numbers are optimistic. Each entry of
 `details$selection$size_scores` is a nested cross-validation estimate
-for its own size, but the chosen size is the best of up to six noisy
+for its own size, but the chosen size is the best of several noisy
 estimates. And with `feature_select = TRUE`, the final model’s tuning
 cross-validation (`sv$model$results`, which is what printing `sv$model`
 shows) reuses the training rows the selector already used, so on pure

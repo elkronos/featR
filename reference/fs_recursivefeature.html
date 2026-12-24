@@ -15,7 +15,7 @@ predictors first and fit a final caret model on the selected ones."></head><body
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,7 +120,8 @@ between 0 and 1. Default 0.8.</p></dd>
 <code>"repeatedcv"</code>, <code>"LOOCV"</code>, <code>"boot"</code>, <code>"boot632"</code>, <code>"LGOCV"</code> or
 <code>"test"</code> (matched ignoring case), and <code>number</code> must be at least 2
 for <code>"cv"</code> and <code>"repeatedcv"</code>. With <code>"repeatedcv"</code> and no <code>repeats</code>,
-caret's default of 1 is used and a warning says so.</p></li>
+caret's default of 1 is used and a warning says so. <code>"boot632"</code> is
+for regression: with up to 50 classes <code><a href="https://rdrr.io/pkg/caret/man/rfe.html" class="external-link">caret::rfe()</a></code> cannot run it.</p></li>
 <li><p><code>functions</code> is the caret RFE function set, default
 <code><a href="https://rdrr.io/pkg/caret/man/caretFuncs.html" class="external-link">caret::rfFuncs</a></code>. A supplied set must contain the functions
 <code>summary</code>, <code>fit</code>, <code>pred</code>, <code>rank</code>, <code>selectSize</code> and <code>selectVar</code>.</p></li>

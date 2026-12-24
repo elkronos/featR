@@ -9,7 +9,7 @@ strongest first."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,12 +107,17 @@ feature comes first.</p></li>
 order when they kept the low side of the threshold
 (<code>direction = "below"</code> with <code>action = "keep"</code>, or <code>"above"</code> with
 <code>"remove"</code>), so the kept features come first.</p></li>
-</ul><p>Two methods select by something other than a cut on the score. For them
-the selected features are listed first, each group ordered by score, so
+</ul><p>Selected features are always listed first, each group ordered by score, so
 a kept feature is never ranked below, or truncated out behind, a dropped
-one:</p><ul><li><p><code><a href="fs_mars.html">fs_mars()</a></code> selects every predictor the final earth model uses.
+one. This matters for the methods that select by something other than a cut
+on the score:</p><ul><li><p><code><a href="fs_mars.html">fs_mars()</a></code> selects every predictor the final earth model uses.
 A used predictor can have a zero or negative GCV importance while
 pruned predictors score 0.</p></li>
+<li><p><code><a href="fs_recursivefeature.html">fs_recursivefeature()</a></code> and <code><a href="fs_svm.html">fs_svm()</a></code> with feature selection keep
+the features that survive elimination, but score every candidate by its
+importance in the full-size model.</p></li>
+<li><p><code><a href="fs_boruta.html">fs_boruta()</a></code> can drop an important feature because it is
+correlated with a stronger one.</p></li>
 <li><p><code><a href="fs_correlation.html">fs_correlation()</a></code> with <code>prune = TRUE</code> scores each variable by its
 largest absolute correlation with any other (larger means more
 redundant) and keeps one member of each redundant pair. Rows are in

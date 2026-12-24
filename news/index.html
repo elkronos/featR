@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,7 +49,67 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.2.0" id="featr-020">featR 0.2.0<a class="anchor" aria-label="anchor" href="#featr-020"></a></h2>
+<h2 class="pkg-version" data-toc-text="development version" id="featr-development-version">featR (development version)<a class="anchor" aria-label="anchor" href="#featr-development-version"></a></h2>
+<p>A third adversarial review. It started from every bug class fixed so far and looked for the same mistake elsewhere. Each finding was reproduced before it was fixed, and each fix has a regression test.</p>
+<div class="section level3">
+<h3 id="behavior-changes-development-version">Behavior changes<a class="anchor" aria-label="anchor" href="#behavior-changes-development-version"></a></h3>
+<ul><li>
+<code>fs_svm(feature_select = TRUE)</code>: the SVM-RFE size search now tries every power of two. The ladder was cut to six sizes by dropping the small ones, so with 300 predictors it went straight from 1 to 32. On simulated data with 4 real features among 300 it never chose 4; it now chose 4 in all 8 seeds tried, with higher held-out accuracy each time.</li>
+<li>
+<code><a href="../reference/fs_mars.html">fs_mars()</a></code> drops held-out rows whose factor level never occurs in the training rows, with a warning, as <code><a href="../reference/fs_svm.html">fs_svm()</a></code> does. A character predictor used to fail with “factor has new levels” after tuning, and a factor was silently predicted as its base level.</li>
+<li>
+<code><a href="../reference/fs_mars.html">fs_mars()</a></code> stops when a dummy column would share a name with another predictor (factor <code>g</code> with level <code>1</code> next to <code>g1</code>), or when a factor has one level. Nearly all such data already failed inside earth or caret.</li>
+<li>
+<code><a href="../reference/fs_unsupervised.html">fs_unsupervised()</a></code> scores a column that is constant up to round-off as 0, so the default <code>threshold = 0</code> drops it. This applies to <code>"variance"</code>, <code>"mad"</code>, <code>"iqr"</code> and <code>"range"</code>. Round-off means a spread below about 1e-14 of the column’s magnitude.</li>
+<li>
+<code><a href="../reference/fs_svm.html">fs_svm()</a></code> standardizes a regression target during SVM-RFE, so the selection no longer depends on its units. A target with small values stopped with a misleading error, and one with large values gave a worse ranking.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> lists selected features first for every method. For <code><a href="../reference/fs_svm.html">fs_svm()</a></code>, <code><a href="../reference/fs_recursivefeature.html">fs_recursivefeature()</a></code> and <code><a href="../reference/fs_boruta.html">fs_boruta()</a></code> a kept feature could be ranked below dropped ones, or cut from the table.</li>
+<li>
+<code><a href="../reference/fs_bayes.html">fs_bayes()</a></code> <code>date_col</code>: text dates must be written year first. <code>"01/02/2024"</code> was read as year 1 and <code>20240102</code> as the year 57385. Rows that are not valid dates are dropped with a warning, and a numeric column is refused.</li>
+<li>
+<code><a href="../reference/fs_bayes.html">fs_bayes()</a></code> refuses column names brms cannot use before fitting anything.</li>
+<li>
+<code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code>: <code>control$sampsize</code> entries are matched to classes or strata by name when named (names that do not match are an error), and <code>control$strata</code> warns when it has no effect.</li>
+<li>
+<code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code> keeps dates as the class labels of a <code>Date</code> classification target, instead of day counts.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code>: a <code>control$sampsize</code> vector shorter than the number of classes or strata crashed the R session. It is now an error.</li>
+<li>
+<code><a href="../reference/fs_recursivefeature.html">fs_recursivefeature()</a></code> works with ordered factor predictors, which failed after the search had finished.</li>
+<li>
+<code><a href="../reference/fs_recursivefeature.html">fs_recursivefeature()</a></code> and <code>fs_svm(select_method = "rf_rfe")</code> handle resamples in which only one predictor, or none, varies. For classification the first stopped and the second dropped to its weak fallback screen.</li>
+<li>
+<code><a href="../reference/fs_recursivefeature.html">fs_recursivefeature()</a></code> refuses <code>method = "boot632"</code> for classification with up to 50 classes, which <code><a href="https://rdrr.io/pkg/caret/man/rfe.html" class="external-link">caret::rfe()</a></code> itself cannot run.</li>
+<li>
+<code><a href="../reference/fs_svd.html">fs_svd()</a></code> falls back to the exact solver, with a warning, when the approximate one returns vectors that are not orthonormal, as it does for rank-deficient input. The approximate solver also works on rescaled data now: very small values could give wrong singular values, and very large ones an error.</li>
+<li>
+<code><a href="../reference/fs_elastic.html">fs_elastic()</a></code> no longer stops on an unused factor level, and <code><a href="../reference/fs_lasso.html">fs_lasso()</a></code> no longer reports one as a feature.</li>
+<li>
+<code><a href="../reference/fs_mars.html">fs_mars()</a></code> credited a dummy column to the wrong predictor when another predictor’s name was a prefix of it. Factor <code>x</code> with level <code>10</code> gives <code>x10</code>, and <code>x1</code> was reported as selected instead of <code>x</code>.</li>
+<li>
+<code><a href="../reference/fs_infogain.html">fs_infogain()</a></code> (date-time targets) and <code><a href="../reference/fs_bayes.html">fs_bayes()</a></code> (<code>date_col</code>) took the calendar date in UTC instead of the column’s own time zone, so evening times in the Americas moved to the next day or ISO week.</li>
+<li>
+<code><a href="../reference/fs_infogain.html">fs_infogain()</a></code> treated every distinct <code>difftime</code> value as its own level, which gave a random duration the maximum possible gain. Durations are now binned.</li>
+<li>Integer columns spanning more than the integer range no longer overflow in <code>fs_unsupervised(method = "range")</code>, <code><a href="../reference/fs_infogain.html">fs_infogain()</a></code> and <code><a href="../reference/fs_recursivefeature.html">fs_recursivefeature()</a></code>.</li>
+<li>
+<code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code> imputes missing date-times and durations. They used to stop the fit.</li>
+<li>
+<code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code> downsampling could return one row too few per class from floating-point round-off.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="performance-development-version">Performance<a class="anchor" aria-label="anchor" href="#performance-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/fs_correlation.html">fs_correlation()</a></code> pruning sorts the flagged pairs once instead of rescanning the matrix after every drop. Results are unchanged.</li>
+<li>
+<code><a href="../reference/fs_lasso.html">fs_lasso()</a></code> and <code><a href="../reference/fs_elastic.html">fs_elastic()</a></code> skip the model formula when every predictor is numeric. Its cost grew with the square of the number of columns.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.0" id="featr-020">featR 0.2.0<a class="anchor" aria-label="anchor" href="#featr-020"></a></h2><p class="text-muted">CRAN release: 2026-11-08</p>
 <p>A correctness release. Two adversarial reviews of every function and every documentation page found and fixed silent wrong answers, hangs, crashes, and inaccurate claims. Fixes that change behavior are listed first under each review. Where a result changed, the old result was wrong.</p>
 <ul><li>featR now requires withr 2.4.0 or later, the first release that exports <code>local_seed()</code>.</li>
 <li>Examples that run in under two seconds are no longer wrapped in <code>\donttest{}</code>, so <code>R CMD check</code> runs them.</li>

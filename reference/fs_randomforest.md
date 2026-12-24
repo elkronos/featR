@@ -27,8 +27,8 @@ fs_randomforest(
   A data.frame or data.table with at least one row and one column,
   holding the target and the candidate predictors (every other column).
   Column names must be unique and non-empty, and predictors may not
-  contain infinite values. `Date` columns are converted to numeric
-  before modeling.
+  contain infinite values. `Date`, `POSIXct` and `difftime` columns are
+  converted to numeric before modeling.
 
 - target:
 
@@ -156,13 +156,13 @@ An object of class `fs_result` with:
 
 A random forest averages many decision trees, each grown on a bootstrap
 sample of the training rows with a random subset of predictors tried at
-each split. Forests take any mix of numeric, factor, character, and
-`Date` predictors and need no scaling, so `fs_randomforest()` is a
-reasonable default when the feature types are messy. Permutation
-importance is the drop in out-of-bag accuracy (or rise in out-of-bag
-MSE) when one predictor's values are shuffled. It tends to favor
-predictors with many distinct values and to split credit between
-correlated predictors, so treat close scores as ties.
+each split. Forests take any mix of numeric, factor, character, and date
+predictors and need no scaling, so `fs_randomforest()` is a reasonable
+default when the feature types are messy. Permutation importance is the
+drop in out-of-bag accuracy (or rise in out-of-bag MSE) when one
+predictor's values are shuffled. It tends to favor predictors with many
+distinct values and to split credit between correlated predictors, so
+treat close scores as ties.
 
 The honest performance estimate is `details$metrics`, computed on rows
 the forest and the selection hook never saw (`control$preprocess` does
@@ -175,8 +175,9 @@ are optimistic.
 
 1.  `control$preprocess` runs on the full table.
 
-2.  `Date` columns become numeric, and the target is coerced and cleaned
-    (see `target`).
+2.  `Date`, `POSIXct` and `difftime` columns become numeric (except a
+    classification target), and the target is coerced and cleaned (see
+    `target`).
 
 3.  If `control$sample_size` is set, the table is downsampled.
 

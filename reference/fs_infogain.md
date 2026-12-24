@@ -156,7 +156,10 @@ gains computed on a permuted target, to make a real cut.
 - The target is always treated as categorical, so `task` is always
   `"classification"`. A numeric target is binned by the same rule, once,
   on all rows where it is observed, so every predictor is scored against
-  the same bins. A date target is treated as one class per day.
+  the same bins. A date or date-time target is treated as one class per
+  calendar day, in the date-time's own time zone.
+
+- Durations (`difftime`) are binned like any numeric column.
 
 ## Missing values
 

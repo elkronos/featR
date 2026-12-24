@@ -13,7 +13,7 @@ returned as the model of an fs_result."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -103,7 +103,8 @@ logical for <code><a href="https://paulbuerkner.com/brms/reference/brmsfamily.ht
 
 <dt id="arg-predictors">predictors<a class="anchor" aria-label="anchor" href="#arg-predictors"></a></dt>
 <dd><p>Character vector naming the candidate predictor columns:
-at least one, without duplicates, all present in <code>data</code>.</p></dd>
+at least one, without duplicates, all present in <code>data</code>. brms needs
+syntactic names without a trailing <code>_</code> or a <code>__</code>, for these and <code>target</code>.</p></dd>
 
 
 <dt id="arg-date-col">date_col<a class="anchor" aria-label="anchor" href="#arg-date-col"></a></dt>
@@ -112,8 +113,11 @@ at least one, without duplicates, all present in <code>data</code>.</p></dd>
 predictors, so no target, predictor, or date column may itself be named
 <code>iso_week_id</code>. <code>iso_week_id</code> enters the models as a continuous
 covariate, a rough encoding of seasonality; a categorical or cyclic
-encoding may come in a future version. The date column itself is never
-used as a predictor. Default <code>NULL</code> (no date feature).</p></dd>
+encoding may come in a future version. A date-time is assigned to the
+week of its calendar date in its own time zone. Text dates must be
+written year first (<code>"2024-01-31"</code> or <code>"2024/01/31"</code>), and rows whose value
+cannot be read as a date are dropped with a warning. The date column
+itself is never used as a predictor. Default <code>NULL</code> (no date feature).</p></dd>
 
 
 <dt id="arg-brm-family">brm_family<a class="anchor" aria-label="anchor" href="#arg-brm-family"></a></dt>

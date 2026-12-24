@@ -13,7 +13,7 @@ family is fitted."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,7 +56,7 @@ family is fitted."></head><body>
     </div>
 
     <div class="ref-description section level2">
-    <p>Fits a lasso (or elastic-net) regression with <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code> and
+    <p>Fits a lasso (or elastic-net) regression with <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code> and
 selects the predictors whose coefficient is non-zero at the
 cross-validated penalty. The outcome must be numeric; only the gaussian
 family is fitted.</p>
@@ -106,7 +106,7 @@ sets a coefficient to exactly zero, so it cannot select.</p></dd>
 
 <dt id="arg-nfolds">nfolds<a class="anchor" aria-label="anchor" href="#arg-nfolds"></a></dt>
 <dd><p>Integer &gt;= 3; default 5. Number of cross-validation folds
-passed to <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code>, which rejects anything smaller than 3.
+passed to <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code>, which rejects anything smaller than 3.
 When <code>custom_folds</code> is supplied, those fold IDs define the folds and
 <code>nfolds</code> only bounds which IDs are valid, so <code>custom_folds</code> must also
 define at least 3 folds.</p></dd>
@@ -114,7 +114,7 @@ define at least 3 folds.</p></dd>
 
 <dt id="arg-standardize">standardize<a class="anchor" aria-label="anchor" href="#arg-standardize"></a></dt>
 <dd><p>Logical; default <code>TRUE</code>. Passed to
-<code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code>, and also sets the scale <code>scores</code> is ranked on (see
+<code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code>, and also sets the scale <code>scores</code> is ranked on (see
 "How scores are scaled").</p></dd>
 
 

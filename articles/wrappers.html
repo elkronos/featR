@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -211,15 +211,15 @@ weight vector, which exists only for a linear kernel. For a radial or
 polynomial kernel, use <code>select_method = "rf_rfe"</code>, which
 screens with random forests instead. Without <code>n_features</code>,
 cross-validation chooses how many features to keep from a short ladder
-of sizes: the powers of two up to the number of features plus the full
-size, at most six sizes, always including 1. Missing values in the
-target or predictors are an error.</p>
+of sizes: every power of two from 1 up to the number of features, plus
+the full size. Missing values in the target or predictors are an
+error.</p>
 <p>Selection runs on the training split (<code>train_ratio = 0.7</code>
 by default), and <code>details$performance</code> comes from the
 untouched test split, so it is the honest estimate. Two other numbers
 are optimistic. Each entry of <code>details$selection$size_scores</code>
 is a nested cross-validation estimate for its own size, but the chosen
-size is the best of up to six noisy estimates. And with
+size is the best of several noisy estimates. And with
 <code>feature_select = TRUE</code>, the final model’s tuning
 cross-validation (<code>sv$model$results</code>, which is what printing
 <code>sv$model</code> shows) reuses the training rows the selector

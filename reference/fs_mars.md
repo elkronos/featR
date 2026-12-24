@@ -193,11 +193,15 @@ The steps run in this order:
     correlated numeric predictors (see `corr_cut`) are identified on the
     training rows only and dropped from both halves.
 
-6.  [`caret::train()`](https://rdrr.io/pkg/caret/man/train.html) tunes
+6.  Categorical predictors keep the levels observed in the training
+    rows. Held-out rows with a level never seen in training are dropped
+    with a warning.
+
+7.  [`caret::train()`](https://rdrr.io/pkg/caret/man/train.html) tunes
     earth under repeated cross-validation with
     `preProcess = c("center", "scale")` applied inside each resample.
 
-7.  The final model is evaluated on the held-out rows.
+8.  The final model is evaluated on the held-out rows.
 
 `search = "grid"` tunes over `expand.grid(nprune, degree)`.
 `search = "random"` ignores that grid and evaluates `tuneLength` random
@@ -222,12 +226,10 @@ negative for a predictor the final model still uses; such a predictor is
 selected and keeps its signed importance.
 
 caret expands factors into dummy columns before fitting, so each
-importance row is attributed back to its source predictor by name (the
-longest candidate name it starts with), and a predictor keeps the
-largest importance of its dummy columns. This attribution is ambiguous
-when one predictor's name is a prefix of another predictor's dummy
-column name. The backticks caret adds around non-syntactic names are
-stripped first, so such columns are attributed like any other.
+importance row is attributed back to the predictor its column was built
+from, and a predictor keeps the largest importance of its dummy columns.
+If a dummy column would have the same name as another column (factor `g`
+with level `1` next to a column `g1`), the call stops with an error.
 
 ## Classification
 

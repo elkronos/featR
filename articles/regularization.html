@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -122,7 +122,7 @@ trend. <code>x1_copy</code> is <code>x1</code> plus a little noise, and
 coefficients. The penalty shrinks coefficients toward zero and sets some
 of them exactly to zero, and the predictors left with a non-zero
 coefficient are the selection. <a href="../reference/fs_lasso.html"><code>fs_lasso()</code></a> fits it
-with <code><a href="https://glmnet.stanford.edu/reference/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code>, choosing the penalty strength by
+with <code><a href="https://rdrr.io/pkg/glmnet/man/cv.glmnet.html" class="external-link">glmnet::cv.glmnet()</a></code>, choosing the penalty strength by
 cross-validation (<code>nfolds = 5</code> by default). It handles
 numeric outcomes only (gaussian family); for classification, use
 <code><a href="../reference/fs_elastic.html">fs_elastic()</a></code>.</p>

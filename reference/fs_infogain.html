@@ -11,7 +11,7 @@ Accepts a single data frame or a list of data frames."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -199,7 +199,9 @@ exists in <code>data</code>, the call stops.</p></li>
 <li><p>The target is always treated as categorical, so <code>task</code> is always
 <code>"classification"</code>. A numeric target is binned by the same rule, once,
 on all rows where it is observed, so every predictor is scored against
-the same bins. A date target is treated as one class per day.</p></li>
+the same bins. A date or date-time target is treated as one class
+per calendar day, in the date-time's own time zone.</p></li>
+<li><p>Durations (<code>difftime</code>) are binned like any numeric column.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="missing-values">Missing values<a class="anchor" aria-label="anchor" href="#missing-values"></a></h2>

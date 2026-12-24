@@ -65,7 +65,10 @@ fs_recursivefeature(
     `"repeatedcv"`, `"LOOCV"`, `"boot"`, `"boot632"`, `"LGOCV"` or
     `"test"` (matched ignoring case), and `number` must be at least 2
     for `"cv"` and `"repeatedcv"`. With `"repeatedcv"` and no `repeats`,
-    caret's default of 1 is used and a warning says so.
+    caret's default of 1 is used and a warning says so. `"boot632"` is
+    for regression: with up to 50 classes
+    [`caret::rfe()`](https://rdrr.io/pkg/caret/man/rfe.html) cannot run
+    it.
 
   - `functions` is the caret RFE function set, default
     [`caret::rfFuncs`](https://rdrr.io/pkg/caret/man/caretFuncs.html). A

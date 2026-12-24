@@ -15,7 +15,7 @@ cut the list."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -86,8 +86,8 @@ cut the list.</p>
 <dd><p>A data.frame or data.table with at least one row and one
 column, holding the target and the candidate predictors (every other
 column). Column names must be unique and non-empty, and predictors may
-not contain infinite values. <code>Date</code> columns are converted to numeric
-before modeling.</p></dd>
+not contain infinite values. <code>Date</code>, <code>POSIXct</code> and <code>difftime</code> columns
+are converted to numeric before modeling.</p></dd>
 
 
 <dt id="arg-target">target<a class="anchor" aria-label="anchor" href="#arg-target"></a></dt>
@@ -196,7 +196,7 @@ selection.</p></li>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A random forest averages many decision trees, each grown on a bootstrap
 sample of the training rows with a random subset of predictors tried at
-each split. Forests take any mix of numeric, factor, character, and <code>Date</code>
+each split. Forests take any mix of numeric, factor, character, and date
 predictors and need no scaling, so <code>fs_randomforest()</code> is a reasonable
 default when the feature types are messy. Permutation importance is the
 drop in out-of-bag accuracy (or rise in out-of-bag MSE) when one
@@ -213,8 +213,9 @@ are optimistic.</p><div class="section">
 
 
 <ol><li><p><code>control$preprocess</code> runs on the full table.</p></li>
-<li><p><code>Date</code> columns become numeric, and the target is coerced and
-cleaned (see <code>target</code>).</p></li>
+<li><p><code>Date</code>, <code>POSIXct</code> and <code>difftime</code> columns become numeric (except a
+classification target), and the target is coerced and cleaned (see
+<code>target</code>).</p></li>
 <li><p>If <code>control$sample_size</code> is set, the table is downsampled.</p></li>
 <li><p>The rows are split into training and test sets, stratified on the
 target, with <code>control$train_ratio</code> of them used for training.</p></li>

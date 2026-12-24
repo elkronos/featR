@@ -64,8 +64,11 @@ fs_svd(
 
   List of extra arguments passed to
   [`RSpectra::svds()`](https://rdrr.io/pkg/RSpectra/man/svds.html), for
-  example `tol` or `opts`. It must not include `A` or `k`, which are set
-  from `x` and `n_singular_values`.
+  example `list(opts = list(tol = 1e-6))` (`svds()` reads `tol` only
+  inside `opts`). It must not include `A` or `k`, which are set from `x`
+  and `n_singular_values`. Used only when the approximate solver is
+  chosen, so with `svd_method = "auto"` prefer `scale_input` to
+  `opts$center` and `opts$scale`.
 
 - verbose:
 

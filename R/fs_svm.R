@@ -240,6 +240,27 @@ svm_center_scale <- function(x, ref = x) {
   out
 }
 
+#' Standardize a regression response for SVM-RFE
+#'
+#' The cost `C = 1` and the insensitivity band `epsilon = 0.1` are in units of
+#' the response. Unscaled, a small-valued target sat entirely inside the band
+#' (no support vectors, so an error) and a large-valued one pushed every
+#' coefficient to the cost bound, which degraded the ranking.
+#'
+#' @return A list with the (scaled) `y`, `center` and `scale`. Classification
+#'   targets and constant responses are not scaled.
+#' @noRd
+svm_response_scale <- function(y, task) {
+  if (task == "classification") {
+    return(list(y = y, center = 0, scale = 1))
+  }
+  y <- as.numeric(y)
+  center <- mean(y)
+  scale <- if (is_numerically_constant(y)) 1 else stats::sd(y)
+  if (!is.finite(scale) || scale == 0) scale <- 1
+  list(y = (y - center) / scale, center = center, scale = scale)
+}
+
 #' Fit the linear SVM used by every SVM-RFE step
 #'
 #' `kpar = list()` is passed explicitly so that kernlab does not print its
@@ -494,6 +515,9 @@ svm_rfe_fold_scores <- function(x, y, task, sizes, idx) {
       return(out)
     }
   }
+  y_scale <- svm_response_scale(y_train, task)
+  y_train <- y_scale$y
+
   x_train <- svm_center_scale(x[train_idx, , drop = FALSE])
   x_test <- svm_center_scale(x[idx, , drop = FALSE],
                              ref = x[train_idx, , drop = FALSE])
@@ -525,7 +549,8 @@ svm_rfe_fold_scores <- function(x, y, task, sizes, idx) {
     out[j] <- if (task == "classification") {
       mean(as.character(pred) == as.character(y_test))
     } else {
-      sqrt(mean((as.numeric(pred) - as.numeric(y_test))^2))
+      pred_y <- as.numeric(pred) * y_scale$scale + y_scale$center
+      sqrt(mean((pred_y - as.numeric(y_test))^2))
     }
   }
   out
@@ -591,7 +616,8 @@ svm_rfe_rank <- function(x, y, task, nfolds = 5L, n_features = NULL,
     n_features <- min(n_features, p)
   }
 
-  full <- svm_rfe_eliminate(x, y, task, verbose = verbose)
+  full <- svm_rfe_eliminate(x, svm_response_scale(y, task)$y, task,
+                            verbose = verbose)
   ranking <- full$ranking
   criterion <- full$criterion
 
@@ -604,8 +630,10 @@ svm_rfe_rank <- function(x, y, task, nfolds = 5L, n_features = NULL,
   } else {
     sizes <- svm_rfe_size_ladder(p)
     k_folds <- max(2L, min(as.integer(nfolds), length(y)))
-    folds <- caret::createFolds(y, k = k_folds, list = TRUE,
-                                returnTrain = FALSE)
+    # Standardized: createFolds() orders a numeric target's bins by their text
+    # labels, so its folds would change with the units.
+    folds <- caret::createFolds(svm_response_scale(y, task)$y, k = k_folds,
+                                list = TRUE, returnTrain = FALSE)
     fold_scores <- vapply(
       folds,
       function(idx) svm_rfe_fold_scores(x_raw, y, task, sizes, idx),
@@ -974,7 +1002,9 @@ svm_performance <- function(predictions, actuals, task) {
 #' its held-out rows, so no size is scored by a ranking that has seen the
 #' rows it is scored on. The size with the highest mean accuracy
 #' (classification) or the lowest mean RMSE (regression) wins, ties going to
-#' the smaller size. The kept features are the top of the ranking computed
+#' the smaller size. For regression the target is standardized the same way,
+#' so the selection does not depend on its units (RMSE is reported in the
+#' original units). The kept features are the top of the ranking computed
 #' on the whole training split. If no size could be scored, all features are
 #' kept with a warning.
 #'

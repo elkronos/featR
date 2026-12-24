@@ -635,10 +635,16 @@ corr_prune_redundant <- function(corr_matrix, threshold) {
     j <- pairs[k, 2L]
     if (!active[i] || !active[j]) next
 
-    # Compare total absolute correlation with the other retained variables
-    # (same divisor, so same as comparing means). i < j, so an exact tie drops
-    # the later column (caret's behavior).
-    loser <- if (sum(m[i, active]) > sum(m[j, active])) i else j
+    # Compare mean absolute correlation with the other retained variables.
+    # i < j, so an exact tie drops the later column (caret's behavior). Raw
+    # sums would not do: ties can differ in their last bit, which the division
+    # usually absorbs.
+    n_other <- sum(active) - 1
+    loser <- if (sum(m[i, active]) / n_other > sum(m[j, active]) / n_other) {
+      i
+    } else {
+      j
+    }
     active[loser] <- FALSE
     dropped <- c(dropped, loser)
   }

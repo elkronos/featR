@@ -167,8 +167,9 @@ rf_pool_importance_sd <- function(forests) {
 #'
 #' \enumerate{
 #'   \item `control$preprocess` runs on the full table.
-#'   \item `Date`, `POSIXct` and `difftime` columns become numeric, and the target is coerced and
-#'     cleaned (see `target`).
+#'   \item `Date`, `POSIXct` and `difftime` columns become numeric (except a
+#'     classification target), and the target is coerced and cleaned (see
+#'     `target`).
 #'   \item If `control$sample_size` is set, the table is downsampled.
 #'   \item The rows are split into training and test sets, stratified on the
 #'     target, with `control$train_ratio` of them used for training.
@@ -559,6 +560,8 @@ fs_randomforest <- function(data,
   # the imputation below and any NA in it stopped randomForest().
   date_cols <- vapply(dt, inherits, logical(1L),
                       what = c("Date", "POSIXct", "difftime"))
+  # A classification target keeps its readable labels ("2024-01-01").
+  if (task == "classification") date_cols[target] <- FALSE
   if (any(date_cols)) {
     idx <- which(date_cols)
     dt[, (idx) := lapply(.SD, as.numeric), .SDcols = idx]
@@ -633,7 +636,8 @@ fs_randomforest <- function(data,
                                levels = unique(as.character(y_ds))))
       keep_ds <- unlist(lapply(grp_rows, function(rows) {
         n_g <- length(rows)
-        size_g <- max(1L, min(n_g, floor(n_g * desired_total / total_n)))
+        size_g <- max(1L, min(n_g, floor(as.numeric(n_g) * desired_total /
+                                           total_n)))
         rows[sample.int(n_g, size = size_g)]
       }), use.names = FALSE)
       dt <- dt[keep_ds]
@@ -856,10 +860,12 @@ fs_randomforest <- function(data,
       stop("'control$sampsize' must contain whole numbers >= 1 (or NA).",
            call. = FALSE)
     }
-    sampsize_eff <- as.integer(sampsize_eff)
+    sampsize_eff <- stats::setNames(as.integer(sampsize_eff),
+                                    names(sampsize_eff))
     if (length(sampsize_eff) == 1L) {
       sampsize_eff <- min(sampsize_eff, nrow(x_train))
     } else {
+      group_kind <- if (is.null(strata_train)) "class" else "stratum"
       # randomForest checks each entry against the frequency of its class (or
       # stratum) in the rows it is given, i.e. the internal training split,
       # which the caller cannot know in advance.
@@ -868,24 +874,49 @@ fs_randomforest <- function(data,
       } else {
         table(y_train)
       }
-      if (length(sampsize_eff) == length(group_freq)) {
-        freq <- as.integer(group_freq)
-        over <- sampsize_eff > freq
-        if (any(over)) {
-          warning(sprintf(paste(
-            "'control$sampsize' clamped to the %s frequencies in the training",
-            "split: %s."
-          ),
-          if (is.null(strata_train)) "class" else "stratum",
-          paste(sprintf("%s %d -> %d", names(group_freq)[over],
-                        sampsize_eff[over], freq[over]), collapse = ", ")),
-          call. = FALSE)
-          sampsize_eff <- pmin(sampsize_eff, freq)
+      # randomForest only rejects vectors that are too LONG. A short one makes
+      # its C code read past the end and crashes the R session.
+      if (length(sampsize_eff) != length(group_freq)) {
+        stop(sprintf(paste(
+          "'control$sampsize' has %d entries but the training rows have %d",
+          "%s value(s): %s. Supply one number, or one per %s."
+        ), length(sampsize_eff), length(group_freq), group_kind,
+        paste(utils::head(names(group_freq), 10L), collapse = ", "),
+        group_kind), call. = FALSE)
+      }
+      # Match by name here: the clamping below works by position.
+      if (!is.null(names(sampsize_eff))) {
+        if (anyDuplicated(names(sampsize_eff)) ||
+            !setequal(names(sampsize_eff), names(group_freq))) {
+          stop(sprintf(
+            "The names of 'control$sampsize' must match the %s values: %s.",
+            group_kind, paste(utils::head(names(group_freq), 10L),
+                              collapse = ", ")
+          ), call. = FALSE)
         }
-      } else {
-        sampsize_eff <- pmin(sampsize_eff, nrow(x_train))
+        sampsize_eff <- sampsize_eff[names(group_freq)]
+      }
+      sampsize_eff <- unname(sampsize_eff)
+      freq <- as.integer(group_freq)
+      over <- sampsize_eff > freq
+      if (any(over)) {
+        warning(sprintf(paste(
+          "'control$sampsize' clamped to the %s frequencies in the training",
+          "split: %s."
+        ),
+        group_kind,
+        paste(sprintf("%s %d -> %d", names(group_freq)[over],
+                      sampsize_eff[over], freq[over]), collapse = ", ")),
+        call. = FALSE)
+        sampsize_eff <- pmin(sampsize_eff, freq)
       }
     }
+  }
+
+  if (!is.null(strata_train) && length(sampsize_eff) < 2L) {
+    warning("'control$strata' has no effect without a per-stratum ",
+            "'control$sampsize' vector (classification only); randomForest ",
+            "ignores it.", call. = FALSE)
   }
 
   ntree_list <- if (n_cores > 1L) {

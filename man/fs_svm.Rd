@@ -208,7 +208,9 @@ training rows, and the top features of that fold's ranking are scored on
 its held-out rows, so no size is scored by a ranking that has seen the
 rows it is scored on. The size with the highest mean accuracy
 (classification) or the lowest mean RMSE (regression) wins, ties going to
-the smaller size. The kept features are the top of the ranking computed
+the smaller size. For regression the target is standardized the same way,
+so the selection does not depend on its units (RMSE is reported in the
+original units). The kept features are the top of the ranking computed
 on the whole training split. If no size could be scored, all features are
 kept with a warning.
 

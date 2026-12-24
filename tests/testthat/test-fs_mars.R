@@ -643,3 +643,13 @@ test_that("a one-level factor predictor is a clear error", {
   d$g <- factor("only")
   expect_error(mars_quick(d, remove_nzv = FALSE), "fewer than two observed levels")
 })
+
+test_that("an explicit NA level is a level like any other", {
+  train <- data.table::data.table(
+    k = addNA(factor(c("m", NA, "w", "m"))), a = 1:4
+  )
+  test <- data.table::data.table(k = addNA(factor(c(NA, "w"))), a = 1:2)
+  expect_no_warning(out <- featR:::mars_align_levels(train, test, c("k", "a")))
+  expect_identical(nrow(out$test), 2L)
+  expect_identical(as.integer(out$test$k), c(3L, 2L))
+})

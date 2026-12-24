@@ -239,22 +239,28 @@ lasso_prepare <- function(x, impute, target = NULL) {
     stop("Internal error: 'lasso_prepare' expects a data.frame.")
   }
   lasso_check_categorical_levels(x, "fs_lasso")
+  # An unused factor level would add an all-zero column to the design.
+  unused <- vapply(x, function(col) {
+    is.factor(col) && !all(levels(col) %in% col)
+  }, logical(1L))
+  x[unused] <- lapply(x[unused], droplevels)
 
   mm <- if (all_plain_numeric(x)) {
     # Same matrix as below; terms() is quadratic in the number of columns.
     numeric_design(x)
   } else {
-    stats::model.matrix(
+    encoded <- stats::model.matrix(
       ~ . - 1,
       data = stats::model.frame(~ . - 1, x, na.action = stats::na.pass)
     )
+    # Report the caller's column names, not model.matrix()'s backticked labels.
+    colnames(encoded) <- unbacktick_names(colnames(encoded))
+    encoded
   }
 
   if (is.null(colnames(mm))) {
     colnames(mm) <- paste0("V", seq_len(ncol(mm)))
   }
-  # Report the caller's column names, not model.matrix()'s backticked labels.
-  colnames(mm) <- unbacktick_names(colnames(mm))
   assert_unique_encoded_names(colnames(mm), target, "fs_lasso")
 
   if (ncol(mm) < 2L) {

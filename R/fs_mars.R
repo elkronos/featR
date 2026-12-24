@@ -101,9 +101,12 @@ mars_align_levels <- function(train, test, predictors) {
     x <- train[[nm]]
     if (!is.factor(x) && !is.character(x)) next
     x <- if (is.factor(x)) droplevels(x) else factor(x)
-    x_test <- factor(as.character(test[[nm]]), levels = levels(x),
+    # exclude = NULL and %in% keep an explicit NA level (from addNA()), which
+    # is.na() would report as unseen.
+    chr <- as.character(test[[nm]])
+    x_test <- factor(chr, levels = levels(x), exclude = NULL,
                      ordered = is.ordered(x))
-    unseen <- unseen | is.na(x_test)
+    unseen <- unseen | !chr %in% levels(x)
     data.table::set(train, j = nm, value = x)
     data.table::set(test, j = nm, value = x_test)
   }

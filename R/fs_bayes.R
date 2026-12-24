@@ -40,6 +40,21 @@ bayes_validate_data <- function(data,
     stop("'target' must not also appear in 'predictors'; otherwise one ",
          "candidate model regresses '", target, "' on itself.")
   }
+  # brms refuses such names, which would make every candidate fit fail.
+  model_vars <- c(target, predictors)
+  bad <- model_vars[model_vars != make.names(model_vars) |
+                      grepl("^[.]+[0-9]*$", model_vars) |
+                      grepl("__", model_vars, fixed = TRUE) |
+                      grepl("_$", model_vars)]
+  # brms reserves the name for the intercept.
+  bad <- c(bad, intersect(predictors, "Intercept"))
+  if (length(bad) > 0L) {
+    stop("brms cannot use these column names: ",
+         paste0("'", bad, "'", collapse = ", "),
+         ". Rename them to syntactic names without a trailing '_' or a '__' ",
+         "('Intercept' is reserved).",
+         call. = FALSE)
+  }
   if (!is.null(date_col) && !date_col %in% names(data)) {
     stop("Date column '", date_col, "' not found in data.")
   }
@@ -152,13 +167,30 @@ bayes_task_from_family <- function(brm_family) {
 #' @noRd
 bayes_add_week_feature <- function(data, date_col, predictors) {
   if (!inherits(data[[date_col]], "Date")) {
-    as_date <- tryCatch(
-      as_local_date(data[[date_col]]),
-      error = function(e) {
-        stop(sprintf("Date column '%s' could not be converted to Date: %s",
-                     date_col, conditionMessage(e)), call. = FALSE)
-      }
-    )
+    x <- data[[date_col]]
+    if (is.factor(x)) x <- as.character(x)
+    as_date <- if (inherits(x, "POSIXt")) {
+      as_local_date(x)
+    } else if (is.character(x)) {
+      # as.Date() reads "01/02/2024" as year 1, so insist on a year-first
+      # layout with a four-digit year; anything else becomes NA.
+      x <- trimws(x)
+      iso <- grepl("^[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}([^0-9]|$)", x)
+      as.Date(ifelse(iso, gsub("/", "-", x, fixed = TRUE), NA_character_),
+              format = "%Y-%m-%d")
+    } else {
+      # as.Date(20240102) is a day count from 1970, not 2 January 2024.
+      stop(sprintf(paste(
+        "Date column '%s' could not be converted to Date: it is %s, not a",
+        "date, a date-time, or text."
+      ), date_col, class(x)[1L]), call. = FALSE)
+    }
+    if (all(is.na(as_date))) {
+      stop(sprintf(paste(
+        "Date column '%s' could not be converted to Date: text dates must be",
+        "written year first, such as \"2024-01-31\"."
+      ), date_col), call. = FALSE)
+    }
     data.table::set(data, j = date_col, value = as_date)
   }
 
@@ -787,14 +819,16 @@ bayes_pick_model <- function(results, idx, comparison = NULL,
 #'   `data` and suit `brm_family`: numeric for `stats::gaussian()`, 0/1 or
 #'   logical for `brms::bernoulli()`.
 #' @param predictors Character vector naming the candidate predictor columns:
-#'   at least one, without duplicates, all present in `data`.
+#'   at least one, without duplicates, all present in `data`. brms needs
+#'   syntactic names without a trailing `_` or a `__`, for these and `target`.
 #' @param date_col Name of a date column, or `NULL`. When given, an
 #'   `iso_week_id` feature (ISO year * 100 + ISO week) is added to the
 #'   predictors, so no target, predictor, or date column may itself be named
 #'   `iso_week_id`. `iso_week_id` enters the models as a continuous
 #'   covariate, a rough encoding of seasonality; a categorical or cyclic
 #'   encoding may come in a future version. A date-time is assigned to the
-#'   week of its calendar date in its own time zone, and rows whose value
+#'   week of its calendar date in its own time zone. Text dates must be
+#'   written year first (`"2024-01-31"` or `"2024/01/31"`), and rows whose value
 #'   cannot be read as a date are dropped with a warning. The date column
 #'   itself is never used as a predictor. Default `NULL` (no date feature).
 #' @param brm_family A model family accepted by `brms::brm()`, for example

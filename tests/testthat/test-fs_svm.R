@@ -1075,3 +1075,35 @@ test_that("rf_rfe does not hang on a predictor constant inside one CV fold", {
                                  tune_grid = data.frame(C = 1), seed = 1))
   expect_s3_class(res, "fs_result")
 })
+
+test_that("SVM-RFE for regression does not depend on the target's units", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("kernlab")
+  x <- withr::with_seed(1, matrix(rnorm(80 * 6), 80))
+  colnames(x) <- paste0("v", 1:6)
+  y <- x[, 1] + x[, 2] + withr::with_seed(2, rnorm(80, sd = 0.3))
+  run <- function(k) {
+    withr::with_seed(3, featR:::svm_rfe_rank(x, y * k, "regression"))
+  }
+  ref <- run(1)
+  for (k in c(1e-6, 1e-3, 1000, 1e6)) {
+    out <- run(k)
+    expect_identical(out$ranking, ref$ranking)
+    expect_identical(out$selected, ref$selected)
+    expect_equal(out$size_scores / k, ref$size_scores, tolerance = 1e-6)
+  }
+})
+
+test_that("the regression selection is the same in any units over many seeds", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("kernlab")
+  # createFolds() made different folds for y and 1000 * y
+  pick <- function(seed, k) {
+    x <- withr::with_seed(seed, matrix(rnorm(60 * 6), 60))
+    colnames(x) <- paste0("v", 1:6)
+    y <- x[, 1] + withr::with_seed(seed + 100, rnorm(60))
+    withr::with_seed(seed, featR:::svm_rfe_rank(x, y * k, "regression"))$selected
+  }
+  seeds <- 1:8
+  expect_identical(lapply(seeds, pick, k = 1000), lapply(seeds, pick, k = 1))
+})

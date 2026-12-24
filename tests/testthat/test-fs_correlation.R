@@ -438,3 +438,10 @@ test_that("pruning matches a direct implementation of the documented rule", {
     expect_identical(featR:::corr_prune_redundant(r, 0.6), reference(r, 0.6))
   }
 })
+
+test_that("pruning treats sums that tie up to the last bit as a tie", {
+  m <- matrix(c(1, .4, .5, .7, .4, 1, .2, .7, .5, .2, 1, .2, .7, .7, .2, 1), 4,
+              dimnames = list(letters[1:4], letters[1:4]))
+  # a and d both total 1.6, so the later column goes and nothing else has to
+  expect_identical(featR:::corr_prune_redundant(m, 0.5), "d")
+})

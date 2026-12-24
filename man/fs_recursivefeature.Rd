@@ -46,7 +46,8 @@ between 0 and 1. Default 0.8.}
 \code{"repeatedcv"}, \code{"LOOCV"}, \code{"boot"}, \code{"boot632"}, \code{"LGOCV"} or
 \code{"test"} (matched ignoring case), and \code{number} must be at least 2
 for \code{"cv"} and \code{"repeatedcv"}. With \code{"repeatedcv"} and no \code{repeats},
-caret's default of 1 is used and a warning says so.
+caret's default of 1 is used and a warning says so. \code{"boot632"} is
+for regression: with up to 50 classes \code{caret::rfe()} cannot run it.
 \item \code{functions} is the caret RFE function set, default
 \code{caret::rfFuncs}. A supplied set must contain the functions
 \code{summary}, \code{fit}, \code{pred}, \code{rank}, \code{selectSize} and \code{selectVar}.

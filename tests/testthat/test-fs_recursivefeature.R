@@ -930,3 +930,89 @@ test_that("rfe_guard_rf_funcs ranks every column and handles all-constant fits",
   # Non-rf function sets are left untouched.
   expect_identical(featR:::rfe_guard_rf_funcs(caret::lmFuncs), caret::lmFuncs)
 })
+
+test_that("ordered factor predictors work with and without encoding", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("randomForest")
+  d <- withr::with_seed(1, data.frame(
+    x = rnorm(80), z = rnorm(80),
+    o = factor(sample(c("lo", "mid", "hi"), 80, TRUE),
+               levels = c("lo", "mid", "hi"), ordered = TRUE)
+  ))
+  d$y <- d$x + as.integer(d$o)
+  for (enc in c(FALSE, TRUE)) {
+    res <- fs_recursivefeature(d, "y", handle_categorical = enc, seed = 1,
+                               rfe_control = list(method = "cv", number = 2))
+    expect_false(anyNA(res$details$test_metrics))
+  }
+})
+
+test_that("the forest guard ranks resamples with one or no varying predictor", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("randomForest")
+  f <- featR:::rfe_guard_rf_funcs(caret::rfFuncs)
+  y <- factor(rep(c("a", "b"), 20))
+  full <- data.frame(p = withr::with_seed(1, rnorm(40)), q = rep(1:4, 10))
+  ranks <- lapply(
+    list(full, transform(full, q = 1), transform(full, p = 1, q = 1)),
+    function(x) {
+      withr::with_seed(1, f$rank(f$fit(x, y, TRUE, FALSE), x, y))
+    }
+  )
+  # caret rbind()s the resamples, so the columns must agree
+  for (r in ranks) {
+    expect_setequal(names(r), names(ranks[[1]]))
+    expect_setequal(r$var, c("p", "q"))
+  }
+  expect_identical(nrow(do.call(rbind, ranks)), 6L)
+  expect_true(ranks[[2]]["p", "Overall"] != 0)
+  expect_identical(ranks[[2]]["q", "Overall"], 0)
+})
+
+test_that("boot632 with a classification forest is refused up front", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("e1071")
+  expect_error(
+    fs_recursivefeature(iris, "Species",
+                        rfe_control = list(method = "boot632", number = 3)),
+    "'boot632' does not work for classification"
+  )
+})
+
+test_that("the forest guard leaves a custom rank function's columns alone", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("randomForest")
+  fns <- caret::rfFuncs
+  fns$rank <- function(object, x, y) {
+    v <- randomForest::importance(object, type = 2)
+    data.frame(Overall = v[, 1], var = rownames(v))
+  }
+  f <- featR:::rfe_guard_rf_funcs(fns)
+  y <- factor(rep(c("a", "b"), 20))
+  full <- data.frame(p = withr::with_seed(1, rnorm(40)), q = rep(1:4, 10))
+  for (x in list(full, transform(full, q = 1), transform(full, p = 1, q = 1))) {
+    r <- withr::with_seed(1, f$rank(f$fit(x, y, TRUE, FALSE), x, y))
+    expect_named(r, c("Overall", "var"))
+    expect_setequal(r$var, c("p", "q"))
+  }
+})
+
+test_that("boot632 is refused for any function set, but not beyond 50 classes", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("e1071")
+  skip_if_not_installed("MASS")
+  ctrl <- list(method = "boot632", number = 2)
+  expect_error(
+    fs_recursivefeature(iris, "Species",
+                        rfe_control = c(ctrl, list(functions = caret::ldaFuncs))),
+    "'boot632' does not work for classification"
+  )
+  d <- withr::with_seed(1, data.frame(a = rnorm(520), b = rnorm(520)))
+  d$y <- factor(rep(1:52, 10))
+  res <- suppressWarnings(
+    fs_recursivefeature(d, "y", sizes = 1, rfe_control = ctrl, seed = 1)
+  )
+  expect_s3_class(res, "fs_result")
+})

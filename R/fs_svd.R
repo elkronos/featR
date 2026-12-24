@@ -365,7 +365,16 @@ fs_svd <- function(x,
   # Approximate path.
   fs_require("RSpectra", "approximate SVD")
   if (verbose) message("Computing approximate SVD via RSpectra::svds()...")
-  s <- do.call(RSpectra::svds, c(list(A = xs, k = k), approx_args))
+  # The solver's tolerances are partly absolute, so on tiny values it stopped
+  # early with wrong answers and on huge ones it failed. Rescale by a power of
+  # two (no rounding), unless the caller asks svds() to center or scale.
+  unit <- 1
+  if (is.null(approx_args$opts$center) && is.null(approx_args$opts$scale)) {
+    biggest <- max(abs(xs))
+    if (is.finite(biggest) && biggest > 0) unit <- 2^floor(log2(biggest))
+  }
+  s <- do.call(RSpectra::svds, c(list(A = xs / unit, k = k), approx_args))
+  s$d <- s$d * unit
 
   # svds() only warns when fewer than k triplets converge and then returns
   # just those (possibly none), which would break the length-k contract.
@@ -381,6 +390,19 @@ fs_svd <- function(x,
       ),
       call. = FALSE
     )
+    return(svd_truncate(svd(xs), k))
+  }
+
+  # svds() gets one side's vectors by dividing by the singular values, so
+  # near-zero ones (a rank-deficient matrix) give vectors that are neither unit
+  # length nor orthogonal, without any warning.
+  tol <- approx_args$opts$tol
+  limit <- max(1e-6, if (is.numeric(tol)) 100 * tol[1L] else 0)
+  off <- function(m) max(abs(crossprod(m) - diag(ncol(m))))
+  if (!isTRUE(max(off(s$u), off(s$v)) <= limit)) {
+    warning("RSpectra::svds() returned singular vectors that are not ",
+            "orthonormal (usually because 'x' is rank deficient); falling ",
+            "back to exact SVD.", call. = FALSE)
     return(svd_truncate(svd(xs), k))
   }
 

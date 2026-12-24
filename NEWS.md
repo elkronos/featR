@@ -17,14 +17,44 @@ fixed, and each fix has a regression test.
   as its base level.
 * `fs_mars()` stops when a dummy column would share a name with another predictor
   (factor `g` with level `1` next to `g1`), or when a factor has one level.
-  Both failed inside earth or caret.
+  Nearly all such data already failed inside earth or caret.
 * `fs_unsupervised()` scores a column that is constant up to round-off as 0, so
   the default `threshold = 0` drops it. This applies to `"variance"`, `"mad"`,
-  `"iqr"` and `"range"`.
-* `fs_bayes()` warns when it drops rows whose `date_col` is not a valid date.
+  `"iqr"` and `"range"`. Round-off means a spread below about 1e-14 of the
+  column's magnitude.
+* `fs_svm()` standardizes a regression target during SVM-RFE, so the selection
+  no longer depends on its units. A target with small values stopped with a
+  misleading error, and one with large values gave a worse ranking.
+* `summary()` lists selected features first for every method. For `fs_svm()`,
+  `fs_recursivefeature()` and `fs_boruta()` a kept feature could be ranked below
+  dropped ones, or cut from the table.
+* `fs_bayes()` `date_col`: text dates must be written year first. `"01/02/2024"`
+  was read as year 1 and `20240102` as the year 57385. Rows that are not valid
+  dates are dropped with a warning, and a numeric column is refused.
+* `fs_bayes()` refuses column names brms cannot use before fitting anything.
+* `fs_randomforest()`: `control$sampsize` entries are matched to classes or strata
+  by name when named (names that do not match are an error), and
+  `control$strata` warns when it has no effect.
+* `fs_randomforest()` keeps dates as the class labels of a `Date` classification
+  target, instead of day counts.
 
 ## Bug fixes
 
+* `fs_randomforest()`: a `control$sampsize` vector shorter than the number of
+  classes or strata crashed the R session. It is now an error.
+* `fs_recursivefeature()` works with ordered factor predictors, which failed after
+  the search had finished.
+* `fs_recursivefeature()` and `fs_svm(select_method = "rf_rfe")` handle resamples
+  in which only one predictor, or none, varies. For classification the first
+  stopped and the second dropped to its weak fallback screen.
+* `fs_recursivefeature()` refuses `method = "boot632"` for classification with up
+  to 50 classes, which `caret::rfe()` itself cannot run.
+* `fs_svd()` falls back to the exact solver, with a warning, when the approximate
+  one returns vectors that are not orthonormal, as it does for rank-deficient
+  input. The approximate solver also works on rescaled data now: very small
+  values could give wrong singular values, and very large ones an error.
+* `fs_elastic()` no longer stops on an unused factor level, and `fs_lasso()` no
+  longer reports one as a feature.
 * `fs_mars()` credited a dummy column to the wrong predictor when another
   predictor's name was a prefix of it. Factor `x` with level `10` gives `x10`,
   and `x1` was reported as selected instead of `x`.

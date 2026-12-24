@@ -128,8 +128,9 @@ are optimistic.
 
 \enumerate{
 \item \code{control$preprocess} runs on the full table.
-\item \code{Date}, \code{POSIXct} and \code{difftime} columns become numeric, and the target is coerced and
-cleaned (see \code{target}).
+\item \code{Date}, \code{POSIXct} and \code{difftime} columns become numeric (except a
+classification target), and the target is coerced and cleaned (see
+\code{target}).
 \item If \code{control$sample_size} is set, the table is downsampled.
 \item The rows are split into training and test sets, stratified on the
 target, with \code{control$train_ratio} of them used for training.

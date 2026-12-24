@@ -535,3 +535,19 @@ test_that("a large-offset predictor (epoch seconds) is not zeroed as constant", 
   res <- fs_lasso(d, "y", seed = 1)
   expect_true("ts" %in% selected(res))
 })
+
+test_that("unused factor levels do not become design columns", {
+  skip_if_not_installed("glmnet")
+  d <- withr::with_seed(1, data.frame(x = rnorm(60), y = rnorm(60)))
+  d$g <- factor(rep(c("u", "v", "w"), 20), levels = c("u", "v", "w", "zz"))
+  expect_setequal(fs_lasso(d, "y", seed = 1)$scores$Variable,
+                  c("x", "gu", "gv", "gw"))
+})
+
+test_that("literal backticks in a numeric column's name are reported as is", {
+  skip_if_not_installed("glmnet")
+  d <- withr::with_seed(1, data.frame(x = rnorm(60), w = rnorm(60),
+                                      y = rnorm(60)))
+  names(d)[2] <- "`w`"
+  expect_true("`w`" %in% fs_lasso(d, "y", seed = 1)$scores$Variable)
+})

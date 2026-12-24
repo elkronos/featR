@@ -112,7 +112,7 @@ will, on average, flatter the model.
 | `fs_randomforest()` | `details$metrics` | `details$oob` when a `control$feature_select` hook looked at the target. Anything learned in `control$preprocess`, which runs before the split, also flatters `details$metrics`. |
 | `fs_mars()` | `details$metrics` | `model$results` and `model$resample`: tuning cross-validation on the training rows, and the best row over the grid. |
 | `fs_recursivefeature()` | `details$test_metrics` | `details$resampling_results`, and `model$results` when `return_final_model = TRUE`. |
-| `fs_svm()` | `details$performance` | The chosen size's entry in `details$selection$size_scores` (the best of up to six estimates), and `model$results` and `model$resample` when `feature_select = TRUE`. |
+| `fs_svm()` | `details$performance` | The chosen size's entry in `details$selection$size_scores` (the best over all sizes tried), and `model$results` and `model$resample` when `feature_select = TRUE`. |
 | `fs_boruta()` | No performance number. | `details$decisions` can confirm noise features. In the simulation described in `?fs_boruta` (one real and three noise predictors, 150 rows), Boruta confirmed 5 percent of the noise predictors, and 8.3 percent with `resolve_tentative = TRUE`. |
 | `fs_stepwise()` | None. | `scores` (absolute *t* statistics), the p-values in `details$coefficients`, and anything from `summary(model)`. |
 | `fs_bayes()` | None. | `details$mae` and `details$rmse` (in-sample), `details$best_elpd` and `details$loo_comparison` (the winner of the search), and the posterior of the returned model. |

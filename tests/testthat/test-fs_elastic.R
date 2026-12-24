@@ -702,3 +702,44 @@ test_that("the all-numeric shortcut gives the same fit as the formula path", {
   expect_identical(fast$selected, slow$selected)
   expect_equal(fast$details$metric_value, slow$details$metric_value)
 })
+
+test_that("unused predictor levels do not become design columns", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("glmnet")
+  d <- withr::with_seed(1, data.frame(x = rnorm(60), y = rnorm(60)))
+  g <- rep(c("u", "v", "w"), 20)
+  fit <- function(g, d2 = d) {
+    names(fs_elastic(cbind(d2, g = g), "y", alpha_seq = 1, seed = 1)$scores)
+  }
+  expect_identical(fit(factor(g, levels = c("u", "v", "w", "zz"))),
+                   c("x", "gv", "gw"))
+  expect_identical(fit(factor(g, levels = c("aa", "u", "v", "w"))),
+                   c("x", "gv", "gw"))
+  # a level seen only in a row dropped for another column's NA
+  d$x[7] <- NA
+  g[7] <- "zz"
+  expect_identical(fit(g, d), c("x", "gv", "gw"))
+})
+
+test_that("an I() numeric target is regression, with or without factors", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("glmnet")
+  d <- withr::with_seed(2, data.frame(a = rnorm(60), i = rnorm(60)))
+  d$y <- d$a + withr::with_seed(3, rnorm(60))
+  plain <- fs_elastic(d, "y", alpha_seq = 1, seed = 1)
+  d$y <- I(d$y)
+  expect_identical(fs_elastic(d, "y", alpha_seq = 1, seed = 1)$scores,
+                   plain$scores)
+})
+
+test_that("dropping unused levels keeps an explicit NA level", {
+  skip_if_not_installed("caret")
+  skip_if_not_installed("glmnet")
+  d <- withr::with_seed(1, data.frame(x = rnorm(60), y = rnorm(60)))
+  d$g <- factor(rep(c("u", "v", NA), 20), levels = c("u", "v", "zz", NA),
+                exclude = NULL)
+  expect_identical(
+    names(fs_elastic(d, "y", alpha_seq = 1, seed = 1)$scores),
+    c("x", "gv", "gNA")
+  )
+})

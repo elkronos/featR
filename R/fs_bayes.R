@@ -43,7 +43,8 @@ bayes_validate_data <- function(data,
   # brms refuses such names, which would make every candidate fit fail.
   model_vars <- c(target, predictors)
   bad <- model_vars[model_vars != make.names(model_vars) |
-                      grepl("^[.]+[0-9]*$", model_vars) |
+                      model_vars %in% c(".", "...") |
+                      grepl("^[.]{2}[0-9]+$", model_vars) |
                       grepl("__", model_vars, fixed = TRUE) |
                       grepl("_$", model_vars)]
   # brms reserves the name for the intercept.

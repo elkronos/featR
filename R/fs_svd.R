@@ -144,6 +144,38 @@ svd_scale_matrix <- function(mat, scale_input = TRUE, verbose = FALSE) {
   mat
 }
 
+#' Apply the `center` and `scale` options of `RSpectra::svds()` up front
+#'
+#' Same definitions as RSpectra: `scale = TRUE` divides each column by the root
+#' of its sum of squares (not its standard deviation), after any centering.
+#' Values svds() does not accept are left for it to report.
+#'
+#' @return A list with the transformed `x` and `approx_args` without the
+#'   options that were applied.
+#' @noRd
+svd_apply_opts <- function(x, approx_args) {
+  opts <- approx_args[["opts"]]
+  center <- opts[["center"]]
+  scl <- opts[["scale"]]
+  bad <- function(v) is.numeric(v) && length(v) != ncol(x)
+  if (!is.list(opts) || (is.null(center) && is.null(scl)) ||
+      bad(center) || bad(scl)) {
+    return(list(x = x, approx_args = approx_args))
+  }
+  if (isTRUE(center)) center <- colMeans(x)
+  if (is.numeric(center)) x <- sweep(x, 2L, center)
+  if (isTRUE(scl)) scl <- sqrt(colSums(x^2))
+  if (is.numeric(scl)) {
+    if (any(!is.finite(scl) | scl == 0)) {
+      stop("'approx_args$opts$scale' would divide a column by zero or a ",
+           "non-finite value.", call. = FALSE)
+    }
+    x <- sweep(x, 2L, scl, "/")
+  }
+  approx_args$opts <- opts[setdiff(names(opts), c("center", "scale"))]
+  list(x = x, approx_args = approx_args)
+}
+
 #' Truncate an SVD result to the leading singular triplets
 #'
 #' @param svd_result A list with components u, d, v (as in base::svd()).
@@ -346,6 +378,14 @@ fs_svd <- function(x,
     }
   }
 
+  if (svd_method == "approx") {
+    # svds() would center and scale implicitly. Doing it here gives the exact
+    # fallbacks below the same matrix.
+    prepared <- svd_apply_opts(xs, approx_args)
+    xs <- prepared$x
+    approx_args <- prepared$approx_args
+  }
+
   if (svd_method == "approx" && k >= min_dim) {
     message(
       paste0(
@@ -367,12 +407,9 @@ fs_svd <- function(x,
   if (verbose) message("Computing approximate SVD via RSpectra::svds()...")
   # The solver's tolerances are partly absolute, so on tiny values it stopped
   # early with wrong answers and on huge ones it failed. Rescale by a power of
-  # two (no rounding), unless the caller asks svds() to center or scale.
-  unit <- 1
-  if (is.null(approx_args$opts$center) && is.null(approx_args$opts$scale)) {
-    biggest <- max(abs(xs))
-    if (is.finite(biggest) && biggest > 0) unit <- 2^floor(log2(biggest))
-  }
+  # two (no rounding).
+  biggest <- max(abs(xs))
+  unit <- if (is.finite(biggest) && biggest > 0) 2^floor(log2(biggest)) else 1
   s <- do.call(RSpectra::svds, c(list(A = xs / unit, k = k), approx_args))
   s$d <- s$d * unit
 
@@ -398,7 +435,10 @@ fs_svd <- function(x,
   # length nor orthogonal, without any warning.
   tol <- approx_args$opts$tol
   limit <- max(1e-6, if (is.numeric(tol)) 100 * tol[1L] else 0)
-  off <- function(m) max(abs(crossprod(m) - diag(ncol(m))))
+  off <- function(m) {
+    if (length(m) == 0L) return(0) # nu = 0 or nv = 0 in approx_args
+    max(abs(crossprod(m) - diag(ncol(m))))
+  }
   if (!isTRUE(max(off(s$u), off(s$v)) <= limit)) {
     warning("RSpectra::svds() returned singular vectors that are not ",
             "orthonormal (usually because 'x' is rank deficient); falling ",

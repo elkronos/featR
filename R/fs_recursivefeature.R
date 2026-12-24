@@ -926,15 +926,6 @@ fs_recursivefeature <- function(data,
     # resample, so check before any work starts.
     fs_require("e1071", "classification metrics (caret::postResample)")
   }
-  if (task == "classification" && identical(rfe_control$method, "boot632") &&
-      length(unique(y_raw[!is.na(y_raw)])) <= 50L) {
-    # caret::rfe() itself fails here with "undefined columns selected": it adds
-    # confusion-matrix columns (only up to 50 classes) that its 632 estimate
-    # then cannot find.
-    stop("'rfe_control$method' = 'boot632' does not work for classification ",
-         "in caret::rfe() (with up to 50 classes); use 'boot' or 'cv'.",
-         call. = FALSE)
-  }
   if (anyNA(y_raw)) {
     stop("The target contains missing values; remove those rows before calling fs_recursivefeature().",
          call. = FALSE)
@@ -955,6 +946,14 @@ fs_recursivefeature <- function(data,
            call. = FALSE)
     }
     assert_class_labels(y_raw, target)
+    if (identical(rfe_control$method, "boot632") && nlevels(y_raw) <= 50L) {
+      # caret::rfe() itself fails here with "undefined columns selected": it
+      # adds confusion-matrix columns (only up to 50 classes) that its 632
+      # estimate then cannot find.
+      stop("'rfe_control$method' = 'boot632' does not work for classification ",
+           "in caret::rfe() (with up to 50 classes); use 'boot' or 'cv'.",
+           call. = FALSE)
+    }
   }
 
   # Seed applies to the split and to RFE resampling; restored on exit.

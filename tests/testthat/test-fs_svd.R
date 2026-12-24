@@ -527,3 +527,31 @@ test_that("the approximate solver is accurate at any scale", {
     }
   }
 })
+
+test_that("svds() center and scale options also hold in the exact fallback", {
+  skip_if_not_installed("RSpectra")
+  low <- withr::with_seed(1, matrix(rnorm(360), 120) %*% matrix(rnorm(120), 3)) + 5
+  run <- function(x, k, ...) {
+    suppressMessages(suppressWarnings(
+      fs_svd(x, k, scale_input = FALSE, svd_method = "approx",
+             approx_args = list(opts = list(...)))$singular_values
+    ))
+  }
+  centered <- sweep(low, 2, colMeans(low))
+  unit <- sweep(centered, 2, sqrt(colSums(centered^2)), "/")
+  for (k in c(2, 5, 40)) { # approximate, fallback, k = min(dim(x))
+    want <- function(m) svd(m, 0, 0)$d[seq_len(k)]
+    expect_equal(run(low, k, center = TRUE), want(centered))
+    expect_equal(run(low, k, center = rep(5, 40)), want(low - 5))
+    expect_equal(run(low, k, center = TRUE, scale = TRUE), want(unit))
+  }
+  # the same definition as RSpectra itself
+  expect_equal(run(low, 2, center = TRUE, scale = TRUE),
+               RSpectra::svds(low, 2, opts = list(center = TRUE, scale = TRUE))$d)
+  expect_equal(run(low, 2, scale = TRUE),
+               RSpectra::svds(low, 2, opts = list(scale = TRUE))$d)
+  # and vectors can still be turned off
+  out <- fs_svd(low, 2, scale_input = FALSE, svd_method = "approx",
+                approx_args = list(nu = 0))
+  expect_equal(out$singular_values, svd(low, 0, 0)$d[1:2])
+})

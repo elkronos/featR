@@ -815,3 +815,13 @@ test_that("text dates may have surrounding spaces, and reserved names stop", {
                "cannot use these column names: 'Intercept'")
   expect_no_error(featR:::bayes_validate_data(d, "y", c("a.b", ".x")))
 })
+
+test_that("only the dotted names brms rejects are refused", {
+  ok <- c("...5", "..", ".x", "..x")
+  bad <- c(".", "...", "..1")
+  d <- stats::setNames(as.data.frame(matrix(1:24, 3)), c("y", ok, bad))
+  expect_no_error(featR:::bayes_validate_data(d, "y", ok))
+  for (nm in bad) {
+    expect_error(featR:::bayes_validate_data(d, "y", nm), "cannot use these")
+  }
+})

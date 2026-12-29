@@ -903,9 +903,10 @@ test_that("a control$positive_class that names no level is an error", {
 })
 
 test_that("large-offset predictors are not rejected as all-constant", {
+  skip_if_not_installed("randomForest")
+  skip_if_not_installed("caret")
   # REGRESSION: the all-constant guard used a relative tolerance and
   # rejected timestamp predictors that randomForest splits on fine.
-  skip_if_not_installed("randomForest")
   set.seed(8)
   n <- 100
   d <- data.frame(ts = 1.7e9 + sample(0:20, n, TRUE))

@@ -294,6 +294,7 @@ test_that("a user-supplied scope replaces the default instead of colliding", {
 })
 
 test_that("fs_stepwise rejects duplicated column names clearly", {
+  skip_if_not_installed("MASS")
   # REGRESSION: failed inside terms.formula() with "duplicated name 'x1' in
   # data frame using '.'".
   set.seed(14)
@@ -304,6 +305,7 @@ test_that("fs_stepwise rejects duplicated column names clearly", {
 })
 
 test_that("fs_stepwise reports infinite values by column", {
+  skip_if_not_installed("MASS")
   # REGRESSION: Inf survived na.omit() and lm() failed with "NA/NaN/Inf in 'x'".
   set.seed(15)
   n <- 40

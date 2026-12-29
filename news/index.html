@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">featR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,10 +49,10 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="featr-development-version">featR (development version)<a class="anchor" aria-label="anchor" href="#featr-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.3.0" id="featr-030">featR 0.3.0<a class="anchor" aria-label="anchor" href="#featr-030"></a></h2>
 <p>A third adversarial review. It started from every bug class fixed so far and looked for the same mistake elsewhere. Each finding was reproduced before it was fixed, and each fix has a regression test.</p>
 <div class="section level3">
-<h3 id="behavior-changes-development-version">Behavior changes<a class="anchor" aria-label="anchor" href="#behavior-changes-development-version"></a></h3>
+<h3 id="behavior-changes-0-3-0">Behavior changes<a class="anchor" aria-label="anchor" href="#behavior-changes-0-3-0"></a></h3>
 <ul><li>
 <code>fs_svm(feature_select = TRUE)</code>: the SVM-RFE size search now tries every power of two. The ladder was cut to six sizes by dropping the small ones, so with 300 predictors it went straight from 1 to 32. On simulated data with 4 real features among 300 it never chose 4; it now chose 4 in all 8 seeds tried, with higher held-out accuracy each time.</li>
 <li>
@@ -75,7 +75,7 @@
 <code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code> keeps dates as the class labels of a <code>Date</code> classification target, instead of day counts.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<h3 id="bug-fixes-0-3-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-0"></a></h3>
 <ul><li>
 <code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code>: a <code>control$sampsize</code> vector shorter than the number of classes or strata crashed the R session. It is now an error.</li>
 <li>
@@ -86,6 +86,8 @@
 <code><a href="../reference/fs_recursivefeature.html">fs_recursivefeature()</a></code> refuses <code>method = "boot632"</code> for classification with up to 50 classes, which <code><a href="https://rdrr.io/pkg/caret/man/rfe.html" class="external-link">caret::rfe()</a></code> itself cannot run.</li>
 <li>
 <code><a href="../reference/fs_svd.html">fs_svd()</a></code> falls back to the exact solver, with a warning, when the approximate one returns vectors that are not orthonormal, as it does for rank-deficient input. The approximate solver also works on rescaled data now: very small values could give wrong singular values, and very large ones an error.</li>
+<li>
+<code><a href="../reference/fs_svd.html">fs_svd()</a></code> applies <code>opts$center</code> and <code>opts$scale</code> from <code>approx_args</code> when it falls back from the approximate to the exact solver. They were ignored there.</li>
 <li>
 <code><a href="../reference/fs_elastic.html">fs_elastic()</a></code> no longer stops on an unused factor level, and <code><a href="../reference/fs_lasso.html">fs_lasso()</a></code> no longer reports one as a feature.</li>
 <li>
@@ -101,7 +103,7 @@
 <code><a href="../reference/fs_randomforest.html">fs_randomforest()</a></code> downsampling could return one row too few per class from floating-point round-off.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="performance-development-version">Performance<a class="anchor" aria-label="anchor" href="#performance-development-version"></a></h3>
+<h3 id="performance-0-3-0">Performance<a class="anchor" aria-label="anchor" href="#performance-0-3-0"></a></h3>
 <ul><li>
 <code><a href="../reference/fs_correlation.html">fs_correlation()</a></code> pruning sorts the flagged pairs once instead of rescanning the matrix after every drop. Results are unchanged.</li>
 <li>

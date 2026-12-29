@@ -1,6 +1,6 @@
 # Changelog
 
-## featR (development version)
+## featR 0.3.0
 
 A third adversarial review. It started from every bug class fixed so far
 and looked for the same mistake elsewhere. Each finding was reproduced
@@ -77,6 +77,10 @@ before it was fixed, and each fix has a regression test.
   rank-deficient input. The approximate solver also works on rescaled
   data now: very small values could give wrong singular values, and very
   large ones an error.
+- [`fs_svd()`](https://elkronos.github.io/featR/reference/fs_svd.md)
+  applies `opts$center` and `opts$scale` from `approx_args` when it
+  falls back from the approximate to the exact solver. They were ignored
+  there.
 - [`fs_elastic()`](https://elkronos.github.io/featR/reference/fs_elastic.md)
   no longer stops on an unused factor level, and
   [`fs_lasso()`](https://elkronos.github.io/featR/reference/fs_lasso.md)
